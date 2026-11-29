@@ -1,6 +1,7 @@
 /* Contenedor Principal */
 .navbar-header {
-  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  --g-focus-ring: #ffffff;
+  background: linear-gradient(135deg, #c2410c 0%, #9a3412 100%);
   box-shadow: 0 4px 20px -2px rgba(249, 115, 22, 0.25);
   position: sticky;
   top: 0;
@@ -13,6 +14,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 2rem;
+  min-height: 72px;
+  gap: 1rem;
   max-width: 1440px;
   margin: 0 auto;
   position: relative;
@@ -20,8 +23,8 @@
 
 /* Iconos generales */
 .nav-icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   stroke: currentColor;
 }
 
@@ -55,9 +58,9 @@
   padding: 0.45rem 1.1rem;
   border-radius: 50px;
   color: #ffffff;
-  font-weight: 600;
-  font-size: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -81,23 +84,28 @@
   gap: 0.65rem;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  padding: 0.35rem 0.85rem 0.35rem 0.45rem;
+  min-height: 48px;
+  padding: 0.35rem 1rem 0.35rem 0.45rem;
   border-radius: 50px;
+  border-width: 2px;
   color: #ffffff;
+  font: inherit;
   cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .user-trigger:hover, .user-trigger.active {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.24);
+  border-color: #ffffff;
 }
+.user-trigger:active { transform: translateY(1px); box-shadow: none; }
 
 .user-avatar {
   background-color: #ffffff;
-  color: #f97316;
-  width: 32px;
-  height: 32px;
+  color: #c2410c;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -106,18 +114,18 @@
 }
 
 .user-avatar .nav-icon {
-  stroke: #f97316;
+  stroke: #c2410c;
 }
 
 .username {
-  font-weight: 500;
-  font-size: 0.95rem;
+  font-weight: 700;
+  font-size: 1.0625rem;
   color: #ffffff;
 }
 
 .arrow-icon {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   stroke: #ffffff;
   transition: transform 0.25s ease;
 }
@@ -128,6 +136,7 @@
 
 /* Menú Desplegable Estilo Tarjeta Elegante */
 .dropdown-menu {
+  --g-focus-ring: #1d4ed8;
   position: absolute;
   right: 0;
   top: calc(100% + 10px);
@@ -135,7 +144,7 @@
   color: #1f2937;
   border-radius: 12px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  width: 220px;
+  width: 260px;
   overflow: hidden;
   z-index: 1000;
   animation: dropdownFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -161,15 +170,13 @@
 }
 
 .dropdown-user-label {
-  font-size: 0.75rem;
-  color: #6b7280;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 1rem;
+  color: #4b5563;
 }
 
 .dropdown-user-name {
-  font-weight: 600;
-  font-size: 0.95rem;
+  font-weight: 700;
+  font-size: 1.0625rem;
   color: #111827;
   margin-top: 2px;
 }
@@ -185,26 +192,42 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
+  min-height: 52px;
   padding: 0.75rem 1rem;
   text-align: left;
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 0.9rem;
-  font-weight: 500;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
   color: #374151;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .logout-item {
-  color: #dc2626;
+  color: #b91c1c;
 }
 
 .logout-item .nav-icon {
-  stroke: #dc2626;
+  stroke: #b91c1c;
 }
 
 .dropdown-item:hover {
   background-color: #fef2f2;
   color: #b91c1c;
+}
+@media (max-width: 760px) {
+  .navbar-container { padding: 0.6rem 1rem; }
+  .nav-center { position: static; transform: none; }
+  .sucursal-text, .username { font-size: 1rem; }
+  .logo-text { font-size: 1.1rem; }
+}
+@media (max-width: 520px) {
+  .username { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 520px) {
+  .navbar-container { flex-wrap: wrap; row-gap: 0.5rem; }
+  .nav-center { order: 3; flex: 1 1 100%; display: flex; justify-content: center; }
+  .username { max-width: 14ch; }
 }

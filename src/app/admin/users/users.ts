@@ -1,9 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
+import { statusTone } from '../../shared/ui/status';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { esperarRespuesta } from '../../shared/ui/espera';
 
 export interface Rol {
   id_rol: number;
@@ -35,6 +38,12 @@ export class Users {
   isDeleteModalOpen: boolean = false;
 
   employeeToDelete: EmpleadoUsuario | null = null;
+
+  // Retroalimentación visual
+  readonly tono = statusTone;
+  readonly guardando = signal(false);
+  readonly eliminando = signal(false);
+  private readonly toast = inject(ToastService);
 
   // Las dos únicas sucursales disponibles en el sistema
   sucursalesDisponibles: string[] = [
@@ -120,10 +129,11 @@ export class Users {
     this.currentEmployee = this.getEmptyEmployee();
   }
 
-  saveEmployee(event: Event): void {
+  async saveEmployee(event: Event): Promise<void> {
     event.preventDefault();
 
     if (
+      this.guardando() ||
       !this.currentEmployee.nombre.trim() ||
       !this.currentEmployee.sucursal.trim() ||
       !this.currentEmployee.nombre_usuario.trim() ||
@@ -131,6 +141,12 @@ export class Users {
     ) {
       return;
     }
+
+    this.guardando.set(true);
+    await esperarRespuesta();
+    this.guardando.set(false);
+    const editando = this.isEditing;
+    const nombre = this.currentEmployee.nombre.trim();
 
     if (this.isEditing) {
       const index = this.empleadosList.findIndex(e => e.id_empleado === this.currentEmployee.id_empleado);
@@ -160,6 +176,10 @@ export class Users {
 
     this.closeModal();
     this.resetPagination();
+    this.toast.exito(
+      editando ? 'Cambios guardados' : 'Trabajador registrado',
+      editando ? `Se actualizaron los datos de ${nombre}.` : `${nombre} ya aparece en el listado.`
+    );
   }
 
   openDeleteModal(empleado: EmpleadoUsuario): void {
@@ -172,7 +192,12 @@ export class Users {
     this.isDeleteModalOpen = false;
   }
 
-  confirmDelete(): void {
+  async confirmDelete(): Promise<void> {
+    if (this.eliminando()) return;
+    const nombre = this.employeeToDelete?.nombre;
+    this.eliminando.set(true);
+    await esperarRespuesta();
+    this.eliminando.set(false);
     if (this.employeeToDelete) {
       this.empleadosList = this.empleadosList.filter(e => e.id_empleado !== this.employeeToDelete!.id_empleado);
     }
@@ -180,10 +205,15 @@ export class Users {
     if (this.currentPage > this.totalPages) {
       this.currentPage = Math.max(1, this.totalPages);
     }
+    if (nombre) this.toast.exito('Usuario eliminado', `${nombre} ya no tiene acceso al sistema.`);
   }
 
   toggleEstado(empleado: EmpleadoUsuario): void {
     empleado.activo_empleado = !empleado.activo_empleado;
+    this.toast.info(
+      empleado.activo_empleado ? 'Cuenta activada' : 'Cuenta desactivada',
+      empleado.activo_empleado ? `${empleado.nombre} ya puede entrar al sistema.` : `${empleado.nombre} ya no podrá entrar hasta que la actives.`
+    );
   }
 
   onFilterChange(): void {

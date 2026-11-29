@@ -6,6 +6,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { Router } from '@angular/router';
 import { Delivery } from '../delivery/delivery';
 import { Formsaller } from '../formsaller/formsaller';
+import { statusTone } from '../../shared/ui/status';
 
 interface InstallationOrder{
   folio: string;
@@ -26,6 +27,7 @@ export class Mainsaller {
   assignedTicketsCount: number = 1000;
   
   installationOrders: InstallationOrder[] = [];
+  readonly tono = statusTone;
 
   selectedOrder: InstallationOrder | null = null;
   editForm: FormGroup;
