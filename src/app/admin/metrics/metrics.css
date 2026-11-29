@@ -146,7 +146,6 @@ h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
 .c6 { grid-column: span 6; }
 .c7 { grid-column: span 7; }
 .c8 { grid-column: span 8; }
-.c12 { grid-column: span 12; }
 
 .panel {
   min-width: 0;

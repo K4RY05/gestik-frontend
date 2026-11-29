@@ -147,27 +147,6 @@
   </section>
 
   <div class="rejilla">
-    <section class="panel c12 panel-aviso">
-      <h2>Folios sin ticket</h2>
-      <div class="tabla-caja">
-        <table class="tabla">
-          <thead>
-            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
-          </thead>
-          <tbody>
-            @for (r of sinTicketFilas(); track r.folio) {
-              <tr>
-                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
-                <td class="der">{{ r.total }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="5" class="vacio">Todos los folios tienen ticket.</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <!-- ============ Tendencia ============ -->
     <section class="panel c8">
       <h2>Folios creados {{ tendencia().semanal ? 'por semana' : 'por día' }}</h2>
@@ -298,6 +277,26 @@
       </div>
     </section>
 
+    <section class="panel c6 panel-aviso">
+      <h2>Folios sin ticket</h2>
+      <div class="tabla-caja">
+        <table class="tabla">
+          <thead>
+            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
+          </thead>
+          <tbody>
+            @for (r of sinTicketFilas(); track r.folio) {
+              <tr>
+                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
+                <td class="der">{{ r.total }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="vacio">Todos los folios tienen ticket.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </main>
 <app-footer></app-footer>
