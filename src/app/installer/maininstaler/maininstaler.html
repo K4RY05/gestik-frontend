@@ -52,7 +52,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of installationOrders">
+          <tr *ngFor="let item of paginatedOrders">
             <td data-label="Folio"><span class="folio-pill">{{ item.folio }}</span></td>
             <td data-label="Colonia" class="text-dark">{{ item.colony }}</td>
             <td data-label="Fecha" class="text-muted">{{ item.date }}</td>
@@ -79,6 +79,20 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Paginación: 10 folios por página -->
+    <div class="pagination-footer" *ngIf="installationOrders.length > 0">
+      <span class="pagination-counter">
+        Mostrando <strong>{{ rangoInicio }}–{{ rangoFin }}</strong> de <strong>{{ installationOrders.length }}</strong> folios
+      </span>
+      <div class="pagination-buttons">
+        <button type="button" class="page-nav-btn" [disabled]="currentPage === 1"
+                (click)="goToPage(currentPage - 1)" aria-label="Página anterior">‹ Anterior</button>
+        <span class="page-current" aria-live="polite">Página {{ currentPage }} de {{ totalPages }}</span>
+        <button type="button" class="page-nav-btn" [disabled]="currentPage >= totalPages"
+                (click)="goToPage(currentPage + 1)" aria-label="Página siguiente">Siguiente ›</button>
+      </div>
     </div>
   </div>
 
