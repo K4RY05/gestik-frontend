@@ -9,10 +9,10 @@
   --g-font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --g-font-display: "Barlow Semi Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --g-fs-sm: 1rem;        /* 16px: mínimo para cualquier texto que se lee */
-  --g-fs-base: 1.0625rem; /* 17px: texto normal */
-  --g-fs-lg: 1.25rem;
-  --g-fs-xl: 1.75rem;
-  --g-fs-2xl: 2.4rem;
+  --g-fs-base: 1rem;      /* 16px: texto normal */
+  --g-fs-lg: 1.125rem;
+  --g-fs-xl: 1.4rem;
+  --g-fs-2xl: 1.9rem;
 
   /* Colores de texto y superficies */
   --g-ink: #1e293b;
@@ -66,7 +66,7 @@
   --g-med: 0.25s;
 
   /* Altura mínima de todo lo que se toca */
-  --g-touch: 48px;
+  --g-touch: 44px;
 }
 
 *, *::before, *::after {

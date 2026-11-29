@@ -17,7 +17,7 @@
 
   max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 20px 0;
+  padding: 22px 20px 0;
   color: var(--ink);
   font-size: var(--g-fs-base);
 }
@@ -25,7 +25,7 @@
 /* ---------- Encabezado ---------- */
 .registro .encabezado { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
 .registro h1 { margin: 0; color: var(--blue); font-size: var(--g-fs-2xl); font-weight: 700; line-height: 1.1; }
-.registro h2 { margin: 0; color: var(--blue); font-size: 1.55rem; font-weight: 700; }
+.registro h2 { margin: 0; color: var(--blue); font-size: 1.3rem; font-weight: 700; }
 .registro h3 { margin: 32px 0 12px; padding-top: 20px; border-top: 1px dashed var(--g-line-soft); color: var(--blue); font-size: 1.3rem; font-weight: 700; }
 .registro .ayuda { margin: 6px 0 0; color: var(--muted); font-size: var(--g-fs-sm); }
 .registro .aviso { display: flex; align-items: center; gap: 8px; color: var(--err); font-weight: 700; }
@@ -58,8 +58,8 @@
 /* ---------- Secciones (tarjetas) ---------- */
 .registro .par { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
 .registro .seccion {
-  margin-bottom: 18px;
-  padding: 22px 24px 24px;
+  margin-bottom: 14px;
+  padding: 16px 20px 18px;
   background: var(--g-card);
   border: 1px solid var(--g-sheet-line);
   border-left: 8px solid var(--g-sheet-line);
@@ -74,7 +74,7 @@
 
 .registro .seccion-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--g-line-soft);
+  margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--g-line-soft);
 }
 /* Estado de la sección como pastilla con icono */
 .registro .estado {
@@ -92,7 +92,7 @@
 .registro .seccion[data-estado="error"] .estado { --ico: var(--ico-alert); background: var(--err-bg); color: var(--err); }
 
 /* ---------- Campos ---------- */
-.registro .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.registro .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
 .registro .span-2 { grid-column: span 2; }
 .registro .fila-doble { display: grid; grid-template-columns: 1fr 140px; gap: 16px; }
 .registro .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -283,14 +283,14 @@
 .registro .avance-pista { height: 10px; overflow: hidden; border-radius: 999px; background: #e3e8ee; }
 .registro .avance-relleno { height: 100%; border-radius: 999px; background: var(--g-orange-bright); transition: width 0.4s var(--g-ease), background-color var(--g-med); }
 .registro .avance-relleno.completo { background: var(--ok); }
-.registro .barra-total { font-family: var(--g-font-display); font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.registro .barra-total { font-family: var(--g-font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .registro .barra-total span { display: block; color: var(--muted); font-family: var(--g-font); font-size: var(--g-fs-sm); font-weight: 700; }
 .registro .barra-saldo, .registro .barra-saldo span { color: var(--orange); }
 
 .registro .acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 .registro .btn {
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: 52px; padding: 0 22px;
+  min-height: 46px; padding: 0 18px;
   border: 2px solid transparent; border-radius: var(--g-radius-sm);
   color: #fff; font: inherit; font-size: var(--g-fs-base); font-weight: 800; cursor: pointer;
   box-shadow: 0 3px 0 var(--edge, #8d99a8);
@@ -362,9 +362,9 @@
 .registro .seccion-head h2::before {
   content: counter(paso);
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 40px; height: 40px; border-radius: 50%;
+  width: 32px; height: 32px; border-radius: 50%;
   background: var(--g-gray-soft); color: var(--g-ink-2); border: 2px solid var(--g-sheet-line);
-  font-family: var(--g-font-display); font-size: 1.35rem; font-weight: 700;
+  font-family: var(--g-font-display); font-size: 1.1rem; font-weight: 700;
   transition: background-color var(--g-med), color var(--g-med), border-color var(--g-med);
 }
 .registro .seccion[data-estado="pendiente"] .seccion-head h2::before { background: var(--blue); border-color: var(--blue); color: #fff; }
