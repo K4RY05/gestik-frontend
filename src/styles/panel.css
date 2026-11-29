@@ -110,19 +110,19 @@
 
 /* ---------- Accesos grandes (Inicio vendedor) ---------- */
 .top-action-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 20px;
 }
 .tab-button {
   justify-content: flex-start;
-  gap: 12px;
-  min-height: 60px;
-  padding: 10px 20px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px 0 14px;
   border-radius: 10px;
   font-family: var(--g-font-display);
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 700;
   --edge: #00142f;
   box-shadow: 0 4px 0 var(--edge);
@@ -130,7 +130,7 @@
   white-space: normal;
   color: #fff;
 }
-.tab-button svg { width: 24px; height: 24px; padding: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-sizing: content-box; }
+.tab-button svg { width: 20px; height: 20px; padding: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); box-sizing: content-box; }
 .tab-button:hover:not(:disabled) { box-shadow: 0 6px 0 var(--edge); }
 .tab-button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
 .tab-button.orange-theme { --edge: #6c2208; background: var(--g-orange); border-color: var(--g-orange); }
@@ -386,6 +386,7 @@
 @media (max-width: 760px) {
   .welcome-title { font-size: var(--g-fs-xl); }
   .btn-create { width: 100%; }
+  .top-action-tabs .tab-button { flex: 1 1 100%; }
   .table-responsive { border: 0; overflow: visible; }
   .custom-table thead { display: none; }
   .custom-table, .custom-table tbody, .custom-table tr, .custom-table td { display: block; width: 100%; }
