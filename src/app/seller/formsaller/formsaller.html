@@ -12,22 +12,20 @@
     <div class="meta">
       <div class="field field-sm">
         <label for="f-folio">Folio</label>
-        <input id="f-folio" type="text" formControlName="folio" class="folio" aria-describedby="f-folio-nota">
-        <small class="bloqueado" id="f-folio-nota">Lo asigna el sistema al emitir</small>
+        <input id="f-folio" type="text" formControlName="folio" class="folio">
       </div>
       <div class="field field-sm">
-        <label for="f-fecha">Fecha de alta</label>
-        <input id="f-fecha" type="date" formControlName="fecha" aria-describedby="f-fecha-nota">
-        <small class="bloqueado" id="f-fecha-nota">Es la fecha de hoy y no cambia</small>
+        <label for="f-fecha">Fecha de creación</label>
+        <input id="f-fecha" type="date" formControlName="fecha" title="Se asigna automáticamente y no se puede cambiar">
       </div>
     </div>
   </header>
 
-  <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">Folio emitido. Ya puedes ver e imprimir la orden de servicio.</div>
+  <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">Registro guardado correctamente.</div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
-    <strong>Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }} para emitir el folio</strong>
-    <span>Toca un dato para ir directo a él:</span>
+    <strong>Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }} para guardar</strong>
+    <span>Toca cualquiera de estos botones para ir directo al dato que falta:</span>
     <div class="alerta-lista">
       <button type="button" *ngFor="let p of faltantes" (click)="irA(p.id)">{{ p.label }}</button>
     </div>
@@ -363,7 +361,7 @@
           Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }}
           <button type="button" class="link" (click)="irAlSiguiente()">Ir al dato que falta</button>
         </ng-container>
-        <ng-template #listo><span class="listo">Todo listo para emitir</span></ng-template>
+        <ng-template #listo><span class="listo">✔ Todo listo para guardar</span></ng-template>
       </div>
       <div class="avance-pista" role="progressbar" [attr.aria-valuenow]="progreso" aria-valuemin="0" aria-valuemax="100">
         <div class="avance-relleno" [style.width.%]="progreso" [class.completo]="!faltantes.length"></div>
@@ -377,10 +375,10 @@
     </div>
     <div class="acciones">
       <button type="submit" class="btn btn-guardar" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
-        {{ guardando() ? 'Emitiendo…' : 'Emitir folio' }}
+        {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
-      <button type="button" class="btn btn-orden" (click)="abrirPdf()">Ver orden de servicio</button>
-      <button type="button" class="btn btn-salir" (click)="goToMain()">Volver a mis folios</button>
+      <button type="button" class="btn btn-orden" (click)="abrirPdf()">Orden de servicio</button>
+      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
     </div>
   </div>
 </form>

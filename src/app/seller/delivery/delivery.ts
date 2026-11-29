@@ -596,7 +596,7 @@ export class Delivery implements OnInit {
 
     this.recordar(datosFinales);
     this.guardadoOk = true;
-    this.toast.exito('Folio de entrega emitido', 'Quedó registrado. Ya puedes imprimirlo.');
+    this.toast.exito('¡Listo! Entrega guardada', 'El formato de entrega quedó guardado correctamente.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -604,8 +604,8 @@ export class Delivery implements OnInit {
   private avisarFaltantes(): void {
     const n = this.faltantes.length;
     this.toast.error(
-      n === 1 ? 'Falta 1 dato para emitir el folio' : `Faltan ${n} datos para emitir el folio`,
-      'El cursor ya está en el primero. Los demás están marcados en rojo.'
+      n === 1 ? 'Falta 1 dato para continuar' : `Faltan ${n} datos para continuar`,
+      'Te llevamos al primero. Los que faltan están marcados en rojo.'
     );
   }
 
