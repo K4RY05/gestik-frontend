@@ -16,7 +16,7 @@
 
 /* Tarjeta del Login */
 .login-card {
-  --g-focus-ring: #fcd34d;
+  --g-focus-ring: #ffffff;
   background-color: #023373; 
   color: #FFFFFF;
   width: 480px;
@@ -96,9 +96,9 @@
 /* Campo activo: borde amarillo grueso y fondo más claro */
 .form-input:focus {
   outline: none;
-  border-color: #fcd34d;
+  border-color: #ffffff;
   background-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 0 0 5px rgba(255, 210, 63, 0.45) !important;
+  box-shadow: 0 0 0 5px rgba(147, 197, 253, 0.55) !important;
 }
 .is-invalid .form-input { border-color: #fca5a5; background-color: rgba(252, 165, 165, 0.12); }
 .form-msg {

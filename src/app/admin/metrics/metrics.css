@@ -1,11 +1,11 @@
 :host {
   --fuente: var(--g-font);
   --fuente-num: var(--g-font-display);
-  --fondo: #f8fafc;
+  --fondo: #f1f5f9;
   --pista: #f1f5f9;
   --papel: #ffffff;
-  --tinta: #0f172a;
-  --tinta-suave: #4b5563;
+  --tinta: #1e293b;
+  --tinta-suave: #475569;
   --linea: #c9d1db;
   --primario: #023373;
   --primario-tinta: #ffffff;
@@ -114,7 +114,7 @@ h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
   --ico: var(--ico-clock);
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 14px;
   padding: 16px 20px; border: 2px solid currentColor; border-left-width: 8px; border-radius: 6px;
-  background: var(--g-amber-soft); color: var(--g-amber);
+  background: #fff; color: var(--g-amber);
 }
 .alerta[data-tone="cancelado"] { --ico: var(--ico-alert); background: var(--g-red-soft); color: var(--g-red); }
 .alerta.en-cero { --ico: var(--ico-check); background: var(--g-green-soft); color: var(--g-green); }

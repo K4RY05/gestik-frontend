@@ -438,18 +438,18 @@
 
 /* Tablero admin (global para no exceder el presupuesto de CSS del componente) */
 /* Medio de contacto: dato informativo, en azul (no es alerta) */
-app-metrics .alerta.alerta-medio { --ico: var(--ico-info); background: var(--g-blue-soft); color: var(--g-blue); }
+app-metrics .alerta.alerta-medio { --ico: var(--ico-info); background: #fff; color: var(--g-info); }
 app-metrics .medios { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 app-metrics .medios li { display: flex; gap: 8px; align-items: baseline; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: #fff; color: var(--tinta); font-size: 1rem; }
-app-metrics .medios b { color: var(--g-blue); font-variant-numeric: tabular-nums; }
+app-metrics .medios b { color: var(--g-info); font-variant-numeric: tabular-nums; }
 
 
 /* ---------- Tablero admin: estructura (tiempo + libro + alertas en franja) ---------- */
-app-metrics .atencion .alertas { gap: 0; border: 2px solid var(--g-amber); border-radius: 6px; overflow: hidden; }
-app-metrics .atencion .alerta { border: 0; border-radius: 0; }
-app-metrics .atencion .alerta + .alerta { border-left: 2px solid var(--g-amber); }
+app-metrics .atencion .alertas { gap: 0; border: 1px solid var(--g-sheet-line); background: #fff; border-radius: 6px; overflow: hidden; }
+app-metrics .atencion .alerta { border: 0; border-radius: 0; box-shadow: inset 0 5px 0 currentColor; padding-top: 20px; }
+app-metrics .atencion .alerta + .alerta { border-left: 1px solid var(--g-sheet-line); }
 @media (max-width: 1000px) {
-  app-metrics .atencion .alerta + .alerta { border-left: 0; border-top: 2px solid var(--g-amber); }
+  app-metrics .atencion .alerta + .alerta { border-left: 0; border-top: 1px solid var(--g-sheet-line); }
 }
 
 /* Tiempo: servicios (azul, círculos) contra entregas (naranja, cuadros y línea punteada) */
