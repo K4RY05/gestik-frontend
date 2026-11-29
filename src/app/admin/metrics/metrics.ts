@@ -12,6 +12,7 @@ import { statusTone } from '../../shared/ui/status';
 type Estatus = 'pendiente' | 'completada' | 'cancelada';
 /** Mismas opciones que "Medio de venta" en el Formato de entrega. */
 type MedioContacto = 'WhatsApp' | 'Facebook' | 'Llamada';
+type TipoFolio = 'servicio' | 'entrega';
 export const MEDIOS_CONTACTO: MedioContacto[] = ['WhatsApp', 'Facebook', 'Llamada'];
 
 interface Empleado { id_empleado: number; nombre: string; sucursal: string; rol: 'Vendedor' | 'Instalador'; }
@@ -33,6 +34,7 @@ interface Orden {
   id_metodo: number;
   id_empleado: number;         // vendedor que levantó el folio
   medio_contacto: MedioContacto; // cómo llegó el cliente
+  tipo_folio: TipoFolio;         // servicio (instalación) o entrega
 }
 interface Detalle { id_orden: number; id_producto: number; cantidad: number; precio_unitario: number; }
 interface Asignacion { id_empleado: number; id_orden: number; }   // instalador asignado
@@ -147,6 +149,7 @@ function crearDatos(): DatosDashboard {
       id_empleado: pick(vend).id_empleado,
       // Reparto fijo por folio para no alterar el resto de los datos de ejemplo
       medio_contacto: (['WhatsApp', 'WhatsApp', 'Facebook', 'Llamada', 'WhatsApp', 'Facebook', 'Llamada'] as MedioContacto[])[(i * 3) % 7],
+      tipo_folio: i % 5 === 1 || i % 5 === 3 ? 'entrega' : 'servicio',
     });
     if (estatus !== 'cancelada' && rnd() > 0.1) {
       const primero = pick(inst);
@@ -332,6 +335,10 @@ export class Metrics {
   readonly metodoDona = computed(() =>
     this.dona(this.contar(this.validas(), o => this.metMap().get(o.id_metodo)?.tipo ?? 'N/D', o => o.total_final)));
 
+  /** Folios por medio de contacto (WhatsApp, Facebook, Llamada). */
+  readonly medioDona = computed(() =>
+    this.dona(this.medios().map(m => ({ label: m.medio, valor: m.n }))));
+
   /* ---- Tendencia (diaria hasta 30 días, semanal después) ---- */
   readonly tendencia = computed(() => {
     const W = 640, H = 220, PX = 40, PY = 22;
@@ -341,32 +348,35 @@ export class Metrics {
     const minFecha = os.length ? os.reduce((m, o) => (o.fecha_creacion < m ? o.fecha_creacion : m), HOY) : HOY;
     const inicio = dias ? sumarDias(HOY, -(dias - 1)) : minFecha;
 
-    const conteo = new Map<string, number>();
+    // Servicios y entregas por día o por semana: se comparan en la misma escala
+    const conteo = { servicio: new Map<string, number>(), entrega: new Map<string, number>() };
     for (const o of os) {
       const k = semanal ? lunesDe(o.fecha_creacion) : o.fecha_creacion;
-      conteo.set(k, (conteo.get(k) ?? 0) + 1);
+      const m = conteo[o.tipo_folio];
+      m.set(k, (m.get(k) ?? 0) + 1);
     }
     const claves: string[] = [];
     for (let c = semanal ? lunesDe(inicio) : inicio; c <= HOY; c = sumarDias(c, semanal ? 7 : 1)) claves.push(c);
 
-    const valores = claves.map(k => conteo.get(k) ?? 0);
-    const max = Math.max(1, ...valores);
+    const vs = claves.map(k => conteo.servicio.get(k) ?? 0);
+    const ve = claves.map(k => conteo.entrega.get(k) ?? 0);
+    const max = Math.max(1, ...vs, ...ve);
     const n = claves.length;
-    const puntos = claves.map((k, i) => ({
-      x: n === 1 ? W / 2 : PX + (i * (W - PX * 2)) / (n - 1),
-      y: H - PY - (valores[i] / max) * (H - PY * 2),
-      valor: valores[i],
-      label: fechaClara(k, false),
-    }));
-    const linea = puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const base = H - PY;
-    const area = puntos.length
-      ? `${linea} L${puntos[n - 1].x.toFixed(1)},${base} L${puntos[0].x.toFixed(1)},${base} Z` : '';
+    const x = (i: number) => (n === 1 ? W / 2 : PX + (i * (W - PX * 2)) / (n - 1));
+    const y = (v: number) => H - PY - (v / max) * (H - PY * 2);
+    const serie = (vals: number[], nombre: string) => {
+      const puntos = vals.map((v, i) => ({ x: x(i), y: y(v), valor: v, label: `${fechaClara(claves[i], false)}: ${v} ${nombre}` }));
+      return { puntos, linea: puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') };
+    };
     const grid = [0, 0.5, 1].map(f => ({ y: H - PY - f * (H - PY * 2), label: Math.round(max * f) }));
     const paso = Math.max(1, Math.ceil(n / 7));
     return {
-      W, H, PX, linea, area, grid, puntos, semanal,
-      etiquetas: puntos.filter((_, i) => i % paso === 0 || i === n - 1),
+      W, H, PX, grid, semanal,
+      servicios: serie(vs, 'servicios'),
+      entregas: serie(ve, 'entregas'),
+      totServicios: vs.reduce((a, b) => a + b, 0),
+      totEntregas: ve.reduce((a, b) => a + b, 0),
+      etiquetas: claves.map((k, i) => ({ x: x(i), label: fechaClara(k, false) })).filter((_, i) => i % paso === 0 || i === n - 1),
     };
   });
 

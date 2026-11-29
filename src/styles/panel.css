@@ -443,3 +443,39 @@ app-metrics .medios { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 
 app-metrics .medios li { display: flex; gap: 8px; align-items: baseline; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: #fff; color: var(--tinta); font-size: 1rem; }
 app-metrics .medios b { color: var(--g-blue); font-variant-numeric: tabular-nums; }
 
+
+/* ---------- Tablero admin: estructura (tiempo + libro + alertas en franja) ---------- */
+app-metrics .atencion .alertas { gap: 0; border: 2px solid var(--g-amber); border-radius: 6px; overflow: hidden; }
+app-metrics .atencion .alerta { border: 0; border-radius: 0; }
+app-metrics .atencion .alerta + .alerta { border-left: 2px solid var(--g-amber); }
+@media (max-width: 1000px) {
+  app-metrics .atencion .alerta + .alerta { border-left: 0; border-top: 2px solid var(--g-amber); }
+}
+
+/* Tiempo: servicios (azul, círculos) contra entregas (naranja, cuadros y línea punteada) */
+app-metrics .panel.panel-tiempo { border-top: 4px solid var(--g-blue); }
+app-metrics .tiempo-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 20px; }
+app-metrics .series { display: flex; gap: 16px; margin: 4px 0 0; padding: 0; list-style: none; font-weight: 700; }
+app-metrics .series li { display: inline-flex; align-items: center; gap: 8px; }
+app-metrics .series b { font-variant-numeric: tabular-nums; }
+app-metrics .serie-marca { width: 22px; height: 4px; border-radius: 2px; background: var(--g-blue); }
+app-metrics .serie-entrega .serie-marca { background: var(--g-orange); }
+app-metrics .trazo.trazo-servicio { stroke: var(--g-blue); }
+app-metrics .trazo.trazo-entrega { stroke: var(--g-orange); stroke-dasharray: 7 5; }
+app-metrics .pt.pt-servicio { stroke: var(--g-blue); }
+app-metrics .pt.pt-entrega { stroke: var(--g-orange); }
+
+/* Libro: dinero y clientes como renglones */
+app-metrics .libro { min-width: 0; padding: 4px 4px 0; }
+app-metrics .libro h2 { margin-bottom: 8px; }
+app-metrics .libro dl { margin: 0; }
+app-metrics .libro dl > div {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--g-sheet-line);
+}
+app-metrics .libro dl > div:first-child { border-top: 2px solid var(--g-blue); }
+app-metrics .libro dt { font-weight: 700; }
+app-metrics .libro dd { margin: 0; color: var(--g-blue); font: 700 1.7rem/1.1 var(--g-font-display); font-variant-numeric: tabular-nums; }
+app-metrics .libro small { grid-column: 1 / -1; color: var(--g-muted); font-size: 1rem; }
+app-metrics .libro-alerta dd, app-metrics .libro-alerta dt { color: var(--g-red); }
+app-metrics .tabla td.tabla-folio { color: var(--g-blue); font-weight: 700; }
