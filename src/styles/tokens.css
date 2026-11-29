@@ -3,60 +3,76 @@
  *  Contraste mínimo AA (4.5:1) en todo texto sobre su fondo.
  * ========================================================= */
 :root {
-  /* Tipografía */
-  /* Atkinson Hyperlegible: diseñada para máxima legibilidad (letras que no se confunden: 1 l I, 0 O).
-   * Barlow Semi Condensed: la voz de los letreros de ferretería y de los folios impresos. */
-  --g-font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --g-font-display: "Barlow Semi Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
-  --g-fs-sm: 1rem;        /* 16px: mínimo para cualquier texto que se lee */
-  --g-fs-base: 1.0625rem; /* 17px: texto normal */
-  --g-fs-lg: 1.25rem;
-  --g-fs-xl: 1.75rem;
-  --g-fs-2xl: 2.4rem;
+  /* Tipografía
+   * Overpass: nace de la tipografía de los letreros de carretera; se lee bien de lejos,
+   * en pantallas chicas y con mucha luz. Es la voz de toda la interfaz.
+   * Overpass Mono: solo para el folio, con cifras del mismo ancho, como el número
+   * impreso de un boleto (no se confunden 0/O ni 1/l). */
+  --g-font: "Overpass Variable", "Overpass", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --g-font-display: var(--g-font);
+  --g-font-folio: "Overpass Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  /* Colores de texto y superficies */
-  --g-ink: #111827;
-  --g-ink-2: #1f2937;
-  --g-muted: #4b5563;      /* 7.5:1 sobre blanco */
-  --g-bg: #eceff3;          /* gris mostrador frío */
+  /* Escala 1.2 (tercera menor) sobre 17px; nada que se lee baja de 16px */
+  --g-fs-sm: 1rem;          /* 16 */
+  --g-fs-base: 1.0625rem;   /* 17 */
+  --g-fs-lg: 1.275rem;      /* 20 */
+  --g-fs-xl: 1.53rem;       /* 24.5 */
+  --g-fs-2xl: 2.2rem;       /* 35 */
+  --g-fs-folio: 2.6rem;     /* el dato más importante */
+  --g-measure: 68ch;        /* largo de línea máximo para textos */
+
+  /* Tinta y superficies: azul tinta en lugar de negro */
+  --g-ink: #17324d;
+  --g-ink-2: #1f3d5c;
+  --g-muted: #4a5d70;       /* 6.8:1 sobre blanco */
+  --g-bg: #edf1f5;
   --g-card: #ffffff;
-  --g-line: #b6c0cc;       /* bordes de controles: se distinguen bien */
-  --g-line-soft: #e2e8f0;  /* separadores */
+  --g-line: #a9b7c6;        /* bordes de controles */
+  --g-line-soft: #dce3ea;   /* separadores */
 
-  /* Marca */
-  --g-blue: #023373;
-  --g-blue-hover: #01224f;
-  --g-blue-soft: #e8f0fb;
-  --g-orange: #c2410c;     /* naranja con 5.2:1 para texto blanco */
-  --g-orange-hover: #9a3412;
-  --g-orange-bright: #f97316;
-  --g-orange-soft: #fff4ea;
+  /* Marca (paleta del logo)
+   * Azul: estructura. Naranja: solo acción principal y lo que requiere atención.
+   * El naranja de marca no aguanta texto blanco, así que lleva texto azul tinta (5.9:1). */
+  --g-blue: #1f6fb5;        /* 5.2:1 con blanco */
+  --g-blue-hover: #185b95;
+  --g-blue-deep: #134a7a;   /* canto de botones azules y barra superior */
+  --g-blue-soft: #e7f0f9;
+  --g-orange: #f28c28;
+  --g-orange-hover: #e57a12;
+  --g-orange-edge: #b45f10;
+  --g-orange-ink: #9a4a06;  /* naranja para texto sobre blanco: 6.2:1 */
+  --g-orange-bright: #f28c28;
+  --g-orange-soft: #fdf0e1;
 
   /* Semánticos */
-  --g-green: #15803d;
-  --g-green-hover: #116632;
-  --g-green-soft: #e7f6ec;
-  --g-red: #b91c1c;
-  --g-red-hover: #991b1b;
-  --g-red-soft: #fdecec;
-  --g-amber: #92400e;
-  --g-amber-soft: #fef3c7;
-  --g-gray: #475569;
-  --g-gray-soft: #eef1f5;
+  --g-green: #1d7a46;
+  --g-green-hover: #166238;
+  --g-green-soft: #e6f4ec;
+  --g-red: #b42318;
+  --g-red-hover: #912018;
+  --g-red-soft: #fdeceb;
+  --g-amber: #8a4b08;
+  --g-amber-soft: #fdf1dc;
+  --g-gray: #52667a;
+  --g-gray-soft: #eef2f6;
 
-  /* Amarillo de seguridad: SOLO marca dónde está el usuario (campo activo y foco). */
+  /* Bloqueado: rayado diagonal = "esto lo pone el sistema" */
+  --g-locked-bg: repeating-linear-gradient(135deg, #eef2f6 0 6px, #e3e9ef 6px 12px);
+  --g-locked-ink: #3e5266;
+
+  /* Foco: anillo azul tinta + halo amarillo de seguridad. Solo indica dónde estás. */
   --g-yellow: #ffd23f;
-  --g-focus-ring: #0b1f3a;
-  --g-field-active: #fff6cc;
+  --g-focus-ring: #17324d;
+  --g-field-active: #fffbe8;
 
-  /* Forma */
-  /* Regla de la interfaz: solo lo que se puede presionar tiene relieve.
-   * Las superficies (hojas, tarjetas de números) son planas, con borde.
-   * Los botones llevan un canto inferior sólido del color --edge, como una tecla. */
-  --g-radius: 6px;          /* hojas y paneles */
-  --g-radius-sm: 10px;      /* botones y campos */
+  /* Forma: cada tipo de elemento tiene su radio
+   * hojas 3px (papel), campos 6px, botones 8px, estados redondos.
+   * Solo lo que se presiona tiene relieve (canto inferior sólido, como una tecla). */
+  --g-radius: 3px;
+  --g-radius-field: 6px;
+  --g-radius-sm: 8px;
   --g-shadow-card: none;
-  --g-sheet-line: #c9d1db;
+  --g-sheet-line: #cbd5df;
 
   /* Movimiento */
   --g-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -95,7 +111,7 @@ body {
 }
 
 ::selection {
-  background: #fde68a;
+  background: #cfe2f4;
   color: var(--g-ink);
 }
 
@@ -117,4 +133,21 @@ app-delivery-pdf {
   color: #000;
 }
 
-h1, h2, h3 { font-family: var(--g-font-display); letter-spacing: 0; }
+/* Las plantillas PDF quedan fuera de estas reglas para que su salida no cambie */
+:is(h1, h2, h3):not(app-form-seller-pdf *, app-delivery-pdf *) { font-family: var(--g-font-display); font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; }
+p:not(app-form-seller-pdf *, app-delivery-pdf *) { max-width: var(--g-measure); }
+
+/* El folio: el dato más importante de GESTIK */
+.g-folio {
+  font-family: var(--g-font-folio);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: 0.02em;
+}
+
+/* Único movimiento al cargar: el folio aparece como un sello */
+@keyframes g-sello {
+  from { opacity: 0; transform: scale(1.08) rotate(-1.5deg); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}

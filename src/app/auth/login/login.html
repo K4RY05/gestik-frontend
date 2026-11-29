@@ -4,8 +4,8 @@
     <div class="login-content">
       
       <!-- Títulos -->
-      <h1 class="login-title">Bienvenido de Vuelta</h1>
-      <p class="login-subtitle">Ingresa tus credenciales para acceder</p>
+      <h1 class="login-title">Entrar a GESTIK</h1>
+      <p class="login-subtitle">Usa el usuario y la contraseña que te dio administración.</p>
 
       <!-- Formulario -->
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form" novalidate>
@@ -70,7 +70,7 @@
 
         <!-- Botón Iniciar Sesión -->
         <button type="submit" class="submit-button" [class.is-loading]="enviando()" [attr.aria-busy]="enviando()">
-          {{ enviando() ? 'Entrando…' : 'Iniciar Sesión' }}
+          {{ enviando() ? 'Entrando…' : 'Entrar' }}
         </button>
 
       </form>

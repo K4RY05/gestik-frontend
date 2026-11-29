@@ -141,7 +141,7 @@ export class Products {
     this.closeModal();
     this.resetPagination();
     this.toast.exito(
-      editando ? 'Cambios guardados' : 'Producto registrado',
+      editando ? 'Cambios guardados' : 'Producto agregado',
       editando ? `Se actualizó "${nombre}".` : `"${nombre}" ya aparece en el catálogo.`
     );
   }

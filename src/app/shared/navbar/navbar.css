@@ -1,8 +1,8 @@
 /* Contenedor Principal */
 .navbar-header {
   --g-focus-ring: #ffffff;
-  background: linear-gradient(135deg, #c2410c 0%, #9a3412 100%);
-  box-shadow: 0 4px 20px -2px rgba(249, 115, 22, 0.25);
+  background: var(--g-blue);
+  border-bottom: 3px solid var(--g-blue-deep);
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -35,11 +35,10 @@
 }
 
 .logo-text {
-  font-weight: 800;
-  font-size: 1.35rem;
-  letter-spacing: 1.5px;
+  font-weight: 900;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
   color: #ffffff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* Centro - Sucursal (Pastilla flotante) */
@@ -53,15 +52,13 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  background-color: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
+  background-color: var(--g-blue-deep);
   padding: 0.45rem 1.1rem;
   border-radius: 50px;
   color: #ffffff;
   font-weight: 700;
   font-size: 1.0625rem;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .sucursal-badge .nav-icon {
@@ -103,7 +100,7 @@
 
 .user-avatar {
   background-color: #ffffff;
-  color: #c2410c;
+  color: var(--g-blue);
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -114,7 +111,7 @@
 }
 
 .user-avatar .nav-icon {
-  stroke: #c2410c;
+  stroke: var(--g-blue);
 }
 
 .username {
@@ -136,19 +133,19 @@
 
 /* Menú Desplegable Estilo Tarjeta Elegante */
 .dropdown-menu {
-  --g-focus-ring: #1d4ed8;
+  --g-focus-ring: var(--g-ink);
   position: absolute;
   right: 0;
   top: calc(100% + 10px);
   background-color: #ffffff;
-  color: #1f2937;
+  color: var(--g-ink);
   border-radius: 12px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 25px -5px rgba(23, 50, 77, 0.25);
   width: 260px;
   overflow: hidden;
   z-index: 1000;
   animation: dropdownFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  border: 1px solid #f3f4f6;
+  border: 1px solid var(--g-sheet-line);
 }
 
 @keyframes dropdownFadeIn {
@@ -164,26 +161,26 @@
 
 .dropdown-header {
   padding: 0.85rem 1rem;
-  background-color: #f9fafb;
+  background-color: var(--g-gray-soft);
   display: flex;
   flex-direction: column;
 }
 
 .dropdown-user-label {
   font-size: 1rem;
-  color: #4b5563;
+  color: var(--g-muted);
 }
 
 .dropdown-user-name {
   font-weight: 700;
   font-size: 1.0625rem;
-  color: #111827;
+  color: var(--g-ink);
   margin-top: 2px;
 }
 
 .dropdown-divider {
   height: 1px;
-  background-color: #e5e7eb;
+  background-color: var(--g-line-soft);
   width: 100%;
 }
 
@@ -201,21 +198,21 @@
   font: inherit;
   font-size: 1.0625rem;
   font-weight: 700;
-  color: #374151;
+  color: var(--g-ink-2);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .logout-item {
-  color: #b91c1c;
+  color: var(--g-red);
 }
 
 .logout-item .nav-icon {
-  stroke: #b91c1c;
+  stroke: var(--g-red);
 }
 
 .dropdown-item:hover {
-  background-color: #fef2f2;
-  color: #b91c1c;
+  background-color: var(--g-red-soft);
+  color: var(--g-red);
 }
 @media (max-width: 760px) {
   .navbar-container { padding: 0.6rem 1rem; }

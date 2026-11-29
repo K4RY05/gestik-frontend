@@ -1,6 +1,6 @@
 .footer-container {
   --g-focus-ring: #fcd34d;
-  background-color: #023373;
+  background-color: var(--g-ink);
   color: #ffffff;
   padding: 1.5rem 2rem;
   font-family: var(--g-font);
@@ -28,13 +28,13 @@
 .footer-logo {
   font-weight: 800;
   font-size: 1.15rem;
-  letter-spacing: 1px;
+  letter-spacing: -0.01em;
   color: #ffffff;
 }
 
 .footer-description {
   font-size: 1rem;
-  color: #bfdbfe; /* Tono azul claro suave para contraste */
+  color: #c9d9ea; /* Tono azul claro suave para contraste */
   margin: 0;
 }
 

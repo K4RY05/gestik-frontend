@@ -17,16 +17,17 @@
 /* Tarjeta del Login */
 .login-card {
   --g-focus-ring: #fcd34d;
-  background-color: #023373; 
+  background-color: var(--g-blue-deep);
   color: #FFFFFF;
   width: 480px;
   min-height: 650px;
-  border-radius: 24px;
+  border-radius: var(--g-radius-sm);
+  border-top: 6px solid var(--g-orange);
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding: 48px 60px;
-  box-shadow: 0px 4px 25px 10px rgba(0, 0, 0, 0.5); 
+  box-shadow: 0 24px 60px rgba(23, 50, 77, 0.45);
   box-sizing: border-box;
 }
 
@@ -38,11 +39,11 @@
 /* Títulos */
 .login-title {
   font-family: var(--g-font-display);
-  font-size: 44px;
-  font-weight: 700;
+  font-size: 2.6rem;
+  font-weight: 900;
   margin-bottom: 12px;
   line-height: 1.2;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.02em;
 }
 
 .login-subtitle {
@@ -74,8 +75,8 @@
 /* Estilos de los inputs */
 .form-input {
   background-color: transparent;
-  border: 2px solid #F16E0C; 
-  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--g-radius-field);
   color: #FFFFFF;
   padding: 16px 20px;
   font-size: 18px;
@@ -85,7 +86,7 @@
   font-family: inherit;
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
-.form-input:hover { border-color: #ff9a4d; }
+.form-input:hover { border-color: #ffffff; }
 
 /* Color del placeholder */
 .form-input::placeholder {
@@ -104,7 +105,7 @@
 .form-msg {
   display: flex; align-items: flex-start; gap: 8px;
   padding: 10px 12px; border-radius: 10px;
-  background: #fef2f2; color: #991b1b;
+  background: var(--g-red-soft); color: var(--g-red-hover);
   font-size: 16px; font-weight: 600; line-height: 1.35;
   animation: g-fade-up 0.15s ease both;
 }
@@ -172,14 +173,15 @@
   align-items: center;
   justify-content: center;
   min-height: 64px;
-  box-shadow: 0 5px 0 #6c2208;
-  background-color: #c2410c; 
-  color: #FFFFFF;
+  box-shadow: 0 5px 0 var(--g-orange-edge);
+  background-color: var(--g-orange);
+  color: var(--g-ink);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--g-radius-sm);
   padding: 18px;
+  font-family: inherit;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
   transition: background-color 0.2s, transform 0.15s, box-shadow 0.15s;
   margin-top: 24px;
@@ -187,12 +189,12 @@
 }
 
 .submit-button:hover:not(:disabled) {
-  background-color: #9a3412;
+  background-color: var(--g-orange-hover);
   transform: translateY(-2px);
 }
 .submit-button:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #6c2208;
+  box-shadow: 0 1px 0 var(--g-orange-edge);
 }
 
 .submit-button:disabled {

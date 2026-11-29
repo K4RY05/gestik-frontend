@@ -1,12 +1,10 @@
 <app-navbar></app-navbar>
 <div class="dashboard-container">
   
-  <!-- Saludo de Bienvenida -->
   <div class="dashboard-header">
     <div class="welcome-box">
-      <span class="welcome-tag">Panel de Control</span>
-      <h1 class="welcome-title">Bienvenido ¡{{ userName }}!</h1>
-      <p class="welcome-subtitle">Aquí tienes el resumen operativo actual de las instalaciones.</p>
+      <h1 class="welcome-title">Trabajos de {{ userName }}</h1>
+      <p class="welcome-subtitle">Al terminar una instalación, registra el número del ticket de caja.</p>
     </div>
   </div>
 
@@ -24,7 +22,7 @@
 
     <div class="stat-card">
       <div class="stat-content">
-        <span class="stat-label">Folios Asignados</span>
+        <span class="stat-label">Folios asignados</span>
         <h2 class="stat-number">{{ assignedTicketsCount }}</h2>
       </div>
       <div class="stat-icon-wrapper blue-theme">
@@ -36,8 +34,8 @@
   <!-- Tabla de Folios -->
   <div class="table-section-card">
     <div class="table-header-content">
-      <h3 class="table-section-title">Folios de la Sucursal</h3>
-      <span class="table-counter">{{ installationOrders.length }} registros activos</span>
+      <h2 class="table-section-title">Folios de la sucursal</h2>
+      <span class="table-counter">{{ installationOrders.length }} folios activos</span>
     </div>
 
     <div class="table-responsive">
@@ -64,9 +62,9 @@
             </td>
             <td class="text-center"><div class="actions-cell">
               <!-- Botón que activa el modal pasando el objeto item -->
-              <button type="button" class="action-btn edit-btn" (click)="onEditOrder(item)" [attr.aria-label]="'Capturar ticket del folio ' + item.folio">
+              <button type="button" class="action-btn edit-btn" (click)="onEditOrder(item)" [attr.aria-label]="'Registrar ticket del folio ' + item.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                <span>Capturar ticket</span>
+                <span>Registrar ticket</span>
               </button>
               <button type="button" class="action-btn" (click)="onViewOrderDetails(item.folio)" [attr.aria-label]="'Ver detalles del folio ' + item.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -75,7 +73,7 @@
             </div></td>
           </tr>
           <tr *ngIf="!installationOrders.length">
-            <td colspan="5" class="no-data">No hay folios asignados a esta sucursal.</td>
+            <td colspan="5" class="no-data"><strong>No tienes trabajos asignados</strong>Cuando ventas te asigne un folio aparecerá aquí. Si esperabas uno, pregunta en mostrador.</td>
           </tr>
         </tbody>
       </table>
@@ -103,10 +101,10 @@
   <div class="modal-card" *ngIf="selectedOrder" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-titulo">
     
     <!-- Título principal con el Folio dinámico -->
-    <h2 class="modal-title" id="modal-ticket-titulo">Folio: {{ selectedOrder.folio }}</h2>
+    <h2 class="modal-title" id="modal-ticket-titulo">Registrar ticket del folio <span class="g-folio modal-folio">{{ selectedOrder.folio }}</span></h2>
     
     <!-- Información de Colonia y Fecha -->
-    <div class="modal-info-row">
+    <div class="modal-info-row modal-info-bloqueada" aria-label="Datos del folio, no se pueden cambiar">
       <div class="info-item">
         <span class="info-label">Colonia:</span> 
         <span class="info-value">{{ selectedOrder.colony }}</span>
@@ -120,7 +118,7 @@
     <!-- Formulario del Modal -->
     <form [formGroup]="editForm" (ngSubmit)="onSaveTicket()" class="modal-form">
       <div class="form-group">
-        <label for="ticketFolio" class="input-label">Folio del Ticket</label>
+        <label for="ticketFolio" class="input-label">Número del ticket de caja</label>
         <input 
           id="ticketFolio"
           type="text" 
@@ -141,7 +139,7 @@
       <div class="modal-actions">
         <button type="button" class="btn-cancel" (click)="onCloseModal()" [disabled]="guardando()">Cancelar</button>
         <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="editForm.invalid || guardando()">
-          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+          {{ guardando() ? 'Registrando…' : 'Registrar ticket' }}
         </button>
       </div>
     </form>

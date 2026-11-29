@@ -177,7 +177,7 @@ export class Users {
     this.closeModal();
     this.resetPagination();
     this.toast.exito(
-      editando ? 'Cambios guardados' : 'Trabajador registrado',
+      editando ? 'Cambios guardados' : 'Trabajador dado de alta',
       editando ? `Se actualizaron los datos de ${nombre}.` : `${nombre} ya aparece en el listado.`
     );
   }

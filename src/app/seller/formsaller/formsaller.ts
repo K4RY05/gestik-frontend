@@ -525,7 +525,7 @@ abrirPdf(): void {
     await esperarRespuesta();
     this.guardando.set(false);
     this.guardadoOk = true;
-    this.toast.exito('¡Listo! Registro guardado', 'El registro de servicio quedó guardado correctamente.');
+    this.toast.exito('Folio emitido', 'El folio de servicio quedó registrado. Ya puedes ver la orden de servicio.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -533,8 +533,8 @@ abrirPdf(): void {
   private avisarFaltantes(): void {
     const n = this.faltantes.length;
     this.toast.error(
-      n === 1 ? 'Falta 1 dato para continuar' : `Faltan ${n} datos para continuar`,
-      'Te llevamos al primero. Los que faltan están marcados en rojo.'
+      n === 1 ? 'Falta 1 dato para emitir el folio' : `Faltan ${n} datos para emitir el folio`,
+      'El cursor ya está en el primero. Los demás están marcados en rojo.'
     );
   }
 
