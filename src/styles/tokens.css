@@ -9,16 +9,16 @@
   --g-font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --g-font-display: "Barlow Semi Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --g-fs-sm: 1rem;        /* 16px: mínimo para cualquier texto que se lee */
-  --g-fs-base: 1.0625rem; /* 17px: texto normal */
-  --g-fs-lg: 1.25rem;
-  --g-fs-xl: 1.75rem;
-  --g-fs-2xl: 2.4rem;
+  --g-fs-base: 1rem;      /* 16px: texto normal */
+  --g-fs-lg: 1.125rem;
+  --g-fs-xl: 1.4rem;
+  --g-fs-2xl: 1.9rem;
 
   /* Colores de texto y superficies */
-  --g-ink: #111827;
-  --g-ink-2: #1f2937;
-  --g-muted: #4b5563;      /* 7.5:1 sobre blanco */
-  --g-bg: #eceff3;          /* gris mostrador frío */
+  --g-ink: #1e293b;
+  --g-ink-2: #273449;
+  --g-muted: #475569;      /* 7.5:1 sobre blanco */
+  --g-bg: #f1f5f9;          /* gris mostrador frío */
   --g-card: #ffffff;
   --g-line: #b6c0cc;       /* bordes de controles: se distinguen bien */
   --g-line-soft: #e2e8f0;  /* separadores */
@@ -39,15 +39,17 @@
   --g-red: #b91c1c;
   --g-red-hover: #991b1b;
   --g-red-soft: #fdecec;
-  --g-amber: #92400e;
-  --g-amber-soft: #fef3c7;
+  --g-amber: #b45309;
+  --g-amber-soft: #fff7ed;
   --g-gray: #475569;
   --g-gray-soft: #eef1f5;
 
   /* Amarillo de seguridad: SOLO marca dónde está el usuario (campo activo y foco). */
-  --g-yellow: #ffd23f;
+  --g-yellow: #93c5fd;
   --g-focus-ring: #0b1f3a;
-  --g-field-active: #fff6cc;
+  --g-field-active: #eff6ff;
+  --g-info: #2563eb;
+  --g-info-soft: #eff6ff;
 
   /* Forma */
   /* Regla de la interfaz: solo lo que se puede presionar tiene relieve.
@@ -64,7 +66,7 @@
   --g-med: 0.25s;
 
   /* Altura mínima de todo lo que se toca */
-  --g-touch: 48px;
+  --g-touch: 44px;
 }
 
 *, *::before, *::after {
@@ -95,7 +97,7 @@ body {
 }
 
 ::selection {
-  background: #fde68a;
+  background: #bfdbfe;
   color: var(--g-ink);
 }
 

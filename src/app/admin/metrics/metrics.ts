@@ -200,14 +200,14 @@ export class Metrics {
     this.periodo() === 0 ? 'todo el historial' : `los últimos ${this.periodo()} días`);
 
   /* ---- Constantes de gráficas ---- */
-  readonly paleta = ['#023373', '#f97316', '#3b82f6', '#64748b', '#22c55e', '#dc2626'];
+  readonly paleta = ['#023373', '#f97316', '#4f7cac', '#94a3b8', '#fdba74', '#1e3a5f'];
   readonly tono = statusTone;
   readonly RADIO = 70;
   readonly CIRC = 2 * Math.PI * this.RADIO;
   private readonly estatusInfo: Record<Estatus, { texto: string; color: string }> = {
     // Mismos tonos que las etiquetas de estado (.ui-status): verde, ámbar y rojo
     completada: { texto: 'Completada', color: '#15803d' },
-    pendiente: { texto: 'Pendiente', color: '#d97706' },
+    pendiente: { texto: 'Pendiente', color: '#b45309' },
     cancelada: { texto: 'Cancelada', color: '#b91c1c' },
   };
 
