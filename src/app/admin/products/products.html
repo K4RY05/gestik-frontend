@@ -13,8 +13,9 @@
       </button>
 
       <div>
-        <h1 class="welcome-title">Catálogo</h1>
-        <p class="welcome-subtitle">Los productos y precios que ventas puede poner en un folio.</p>
+        <span class="welcome-tag">Administración</span>
+        <h1 class="welcome-title">Catálogo de Productos</h1>
+        <p class="welcome-subtitle">Administra los insumos, materiales y precios registrados en el sistema</p>
       </div>
     </div>
 
@@ -23,7 +24,7 @@
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
-      <span>Agregar producto</span>
+      <span>Nuevo Producto</span>
     </button>
   </header>
 
@@ -31,7 +32,7 @@
   <section class="stats-cards-wrapper">
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">Productos</span>
+        <span class="stat-label">Total Productos</span>
         <h2 class="stat-number">{{ productosList.length }}</h2>
       </div>
       <div class="stat-icon-wrapper blue-theme">
@@ -45,10 +46,10 @@
 
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">A la venta</span>
+        <span class="stat-label">Productos Activos</span>
         <h2 class="stat-number">{{ countActivos }}</h2>
       </div>
-      <div class="stat-icon-wrapper green-theme">
+      <div class="stat-icon-wrapper orange-theme">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
@@ -77,7 +78,7 @@
   <div class="table-section-card">
     <div class="table-header-content">
       <div class="table-title-box">
-        <h2 class="table-section-title">Productos registrados</h2>
+        <h2 class="table-section-title">Listado de Artículos</h2>
         <span class="table-counter">{{ filteredProductos.length }} registros</span>
       </div>
 
@@ -93,7 +94,7 @@
             class="filter-input search-input" 
             [(ngModel)]="searchTerm" 
             (ngModelChange)="onFilterChange()"
-            placeholder="Busca por ID, nombre o categoría" 
+            placeholder="Buscar por ID, nombre o categoría..." 
           />
           @if (searchTerm.trim().length > 0) {
             <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Borrar lo escrito en la búsqueda">
@@ -107,14 +108,14 @@
         </div>
 
         <select class="filter-input filter-select" [(ngModel)]="selectedCategoriaId" (ngModelChange)="onFilterChange()">
-          <option value="">Todas las categorías</option>
+          <option value="">Todas las Categorías</option>
           @for (cat of categorias; track cat.id_categoria) {
             <option [value]="cat.id_categoria">{{ cat.nombre }}</option>
           }
         </select>
 
         <select class="filter-input filter-select" [(ngModel)]="selectedEstado" (ngModelChange)="onFilterChange()">
-          <option value="">Todos los estados</option>
+          <option value="">Todos los Estados</option>
           <option value="true">Activos</option>
           <option value="false">Inactivos</option>
         </select>
@@ -135,7 +136,7 @@
             <th>ID</th>
             <th>Producto</th>
             <th>Categoría</th>
-            <th>Precio unitario</th>
+            <th>Precio Unitario</th>
             <th>Estatus</th>
             <th class="text-center">Acciones</th>
           </tr>
@@ -217,8 +218,7 @@
           } @empty {
             <tr>
               <td colspan="6" class="no-data">
-                <strong>Ningún producto coincide</strong>
-                Prueba con otra palabra o usa “Quitar filtros”. Si el producto no existe, agrégalo con “Agregar producto”.
+                No se encontraron productos coincidentes con los filtros aplicados.
               </td>
             </tr>
           }
@@ -261,7 +261,7 @@
   @if (isModalOpen) {
     <div class="modal-backdrop">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo">
-        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar producto' : 'Agregar producto' }}</h2>
+        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar Producto' : 'Registrar Producto' }}</h2>
         
         <div class="modal-info-row">
           <div>
@@ -313,7 +313,7 @@
 
           <!-- Precio Unitario -->
           <div>
-            <label class="input-label" for="prodPrice">Precio unitario ($) *</label>
+            <label class="input-label" for="prodPrice">Precio Unitario ($) *</label>
             <input 
               type="number" 
               id="prodPrice" 
@@ -333,7 +333,7 @@
 
           <!-- Estado -->
           <div>
-            <label class="input-label" for="prodStatus">Estado del producto</label>
+            <label class="input-label" for="prodStatus">Estado del Producto</label>
             <select 
               id="prodStatus" 
               class="modal-input-field" 
@@ -351,7 +351,7 @@
             }
             <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="guardando()">Cancelar</button>
             <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="guardando() || !currentProducto.nombre.trim() || currentProducto.precio <= 0">
-              {{ guardando() ? (isEditing ? 'Guardando cambios…' : 'Agregando…') : (isEditing ? 'Guardar cambios' : 'Agregar al catálogo') }}
+              {{ guardando() ? (isEditing ? 'Actualizando…' : 'Guardando…') : (isEditing ? 'Actualizar' : 'Guardar') }}
             </button>
           </div>
         </form>

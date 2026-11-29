@@ -97,12 +97,12 @@
       <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinTicket">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
         <span class="alerta-n">{{ kpis().sinTicket }}</span>
-        <span class="alerta-txt"><strong>Sin ticket</strong>falta el ticket de caja</span>
+        <span class="alerta-txt"><strong>Sin ticket</strong>requieren captura</span>
       </div>
       <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinInstalador">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
         <span class="alerta-n">{{ kpis().sinInstalador }}</span>
-        <span class="alerta-txt"><strong>Sin instalador</strong>falta asignar quién instala</span>
+        <span class="alerta-txt"><strong>Sin instalador</strong>pendientes de asignar</span>
       </div>
       <div class="alerta alerta-medio" data-tone="neutral">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
@@ -117,32 +117,49 @@
     </div>
   </section>
 
+  <!-- ============ KPIs ============ -->
+  <section class="kpis" aria-label="Indicadores principales">
+    <div class="kpi">
+      <span class="kpi-n">{{ kpis().folios }}</span>
+      <span class="kpi-t">Folios</span>
+      <span class="kpi-s">{{ kpis().completados }} completados</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-n">{{ dinero(kpis().ingresos) }}</span>
+      <span class="kpi-t">Ingresos</span>
+      <span class="kpi-s">sin contar cancelados</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-n">{{ dinero(kpis().ticket) }}</span>
+      <span class="kpi-t">Ticket promedio</span>
+      <span class="kpi-s">{{ kpis().unidades }} productos vendidos</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-n">{{ kpis().clientes }}</span>
+      <span class="kpi-t">Clientes atendidos</span>
+      <span class="kpi-s">con al menos un folio</span>
+    </div>
+    <div class="kpi kpi-alerta">
+      <span class="kpi-n">{{ kpis().cancelados }}</span>
+      <span class="kpi-t">Cancelados</span>
+      <span class="kpi-s">{{ kpis().tasaCancel.toFixed(1) }}% del total</span>
+    </div>
+  </section>
+
   <div class="rejilla">
-    <!-- ============ Tiempo: servicios contra entregas ============ -->
-    <section class="panel panel-tiempo c8">
-      <div class="tiempo-cab">
-        <div>
-          <h2>Servicios y entregas {{ tendencia().semanal ? 'por semana' : 'por día' }}</h2>
-          <p class="nota">{{ kpis().folios }} folios en {{ etiquetaPeriodo() }}, {{ kpis().completados }} ya completados.</p>
-        </div>
-        <ul class="series" aria-label="Series de la gráfica">
-          <li class="serie-servicio"><span class="serie-marca" aria-hidden="true"></span>Servicios <b>{{ tendencia().totServicios }}</b></li>
-          <li class="serie-entrega"><span class="serie-marca" aria-hidden="true"></span>Entregas <b>{{ tendencia().totEntregas }}</b></li>
-        </ul>
-      </div>
+    <!-- ============ Tendencia ============ -->
+    <section class="panel c8">
+      <h2>Folios creados {{ tendencia().semanal ? 'por semana' : 'por día' }}</h2>
       <svg class="linea" [attr.viewBox]="'0 0 ' + tendencia().W + ' ' + tendencia().H" role="img"
-           [attr.aria-label]="'Servicios y entregas en el tiempo: ' + tendencia().totServicios + ' servicios y ' + tendencia().totEntregas + ' entregas'">
+           aria-label="Evolución de folios en el tiempo">
         @for (g of tendencia().grid; track g.y) {
           <line [attr.x1]="tendencia().PX" [attr.x2]="tendencia().W - tendencia().PX" [attr.y1]="g.y" [attr.y2]="g.y" class="grid" />
           <text [attr.x]="tendencia().PX - 8" [attr.y]="g.y + 4" text-anchor="end" class="eje">{{ g.label }}</text>
         }
-        <path [attr.d]="tendencia().entregas.linea" class="trazo trazo-entrega" />
-        <path [attr.d]="tendencia().servicios.linea" class="trazo trazo-servicio" />
-        @for (p of tendencia().entregas.puntos; track $index) {
-          <rect [attr.x]="p.x - 3.5" [attr.y]="p.y - 3.5" width="7" height="7" class="pt pt-entrega"><title>{{ p.label }}</title></rect>
-        }
-        @for (p of tendencia().servicios.puntos; track $index) {
-          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="pt pt-servicio"><title>{{ p.label }}</title></circle>
+        <path [attr.d]="tendencia().area" class="area" />
+        <path [attr.d]="tendencia().linea" class="trazo" />
+        @for (p of tendencia().puntos; track $index) {
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3.5" class="pt"><title>{{ p.label }}: {{ p.valor }} folios</title></circle>
         }
         @for (e of tendencia().etiquetas; track $index) {
           <text [attr.x]="e.x" [attr.y]="tendencia().H - 4" text-anchor="middle" class="eje">{{ e.label }}</text>
@@ -150,17 +167,14 @@
       </svg>
     </section>
 
-    <!-- ============ Dinero y clientes: un renglón por dato ============ -->
-    <section class="libro c4" aria-labelledby="libro-titulo">
-      <h2 id="libro-titulo">En {{ etiquetaPeriodo() }}</h2>
-      <dl>
-        <div><dt>Ingresos</dt><dd>{{ dinero(kpis().ingresos) }}</dd><small>sin contar cancelados</small></div>
-        <div><dt>Ticket promedio</dt><dd>{{ dinero(kpis().ticket) }}</dd><small>{{ kpis().unidades }} productos vendidos</small></div>
-        <div><dt>Clientes atendidos</dt><dd>{{ kpis().clientes }}</dd><small>con al menos un folio</small></div>
-        <div class="libro-alerta"><dt>Cancelados</dt><dd>{{ kpis().cancelados }}</dd><small>{{ kpis().tasaCancel.toFixed(1) }}% de los folios</small></div>
-      </dl>
+    <!-- ============ Estatus ============ -->
+    <section class="panel c4">
+      <h2>Estatus de los folios</h2>
+      <ng-container [ngTemplateOutlet]="donaTpl"
+        [ngTemplateOutletContext]="{ $implicit: estatusDona(), moneda: false, unidad: 'folios', estados: true }" />
     </section>
 
+    <!-- ============ Sucursales ============ -->
     <section class="panel c7">
       <h2>Folios por sucursal</h2>
       <p class="nota">La franja roja marca la parte cancelada de cada sucursal.</p>
@@ -184,12 +198,9 @@
         }
       </ul>
     </section>
+
+    <!-- ============ Vendedores ============ -->
     <section class="panel c5">
-      <h2>Estatus de los folios</h2>
-      <ng-container [ngTemplateOutlet]="donaTpl"
-        [ngTemplateOutletContext]="{ $implicit: estatusDona(), moneda: false, unidad: 'folios', estados: true }" />
-    </section>
-    <section class="panel c6">
       <h2>Vendedores con más folios</h2>
       @if (vendedores()[0]; as v) {
         <p class="lider"><strong>{{ v.label }}</strong> lidera con {{ v.valor }} folios.</p>
@@ -197,6 +208,16 @@
       <ng-container [ngTemplateOutlet]="barrasTpl"
         [ngTemplateOutletContext]="{ $implicit: vendedores(), color: 'var(--primario)' }" />
     </section>
+
+    <!-- ============ Productos ============ -->
+    <section class="panel c6">
+      <h2>Productos más vendidos</h2>
+      <p class="nota">Por unidades, sin folios cancelados.</p>
+      <ng-container [ngTemplateOutlet]="barrasTpl"
+        [ngTemplateOutletContext]="{ $implicit: productosTop(), color: 'var(--acento)' }" />
+    </section>
+
+    <!-- ============ Instaladores ============ -->
     <section class="panel c6">
       <h2>Instaladores con más folios</h2>
       @if (instaladores()[0]; as i) {
@@ -205,33 +226,36 @@
       <ng-container [ngTemplateOutlet]="barrasTpl"
         [ngTemplateOutletContext]="{ $implicit: instaladores(), color: 'var(--info)' }" />
     </section>
+
+    <!-- ============ Donas ============ -->
     <section class="panel c6">
-      <h2>Productos más vendidos</h2>
-      <p class="nota">Por unidades, sin folios cancelados.</p>
-      <ng-container [ngTemplateOutlet]="barrasTpl"
-        [ngTemplateOutletContext]="{ $implicit: productosTop(), color: 'var(--acento)' }" />
+      <h2>Ventas por categoría</h2>
+      <ng-container [ngTemplateOutlet]="donaTpl"
+        [ngTemplateOutletContext]="{ $implicit: categoriaDona(), moneda: true, unidad: 'vendido' }" />
     </section>
+
+    <section class="panel c6">
+      <h2>Ingresos por método de pago</h2>
+      <ng-container [ngTemplateOutlet]="donaTpl"
+        [ngTemplateOutletContext]="{ $implicit: metodoDona(), moneda: true, unidad: 'cobrado' }" />
+    </section>
+
+
+    <!-- ============ Ingresos, clientes, zonas ============ -->
     <section class="panel c6">
       <h2>Productos que más ingresan</h2>
       <ng-container [ngTemplateOutlet]="barrasTpl"
         [ngTemplateOutletContext]="{ $implicit: productosIngreso(), color: 'var(--primario)' }" />
     </section>
-    <section class="panel c4">
-      <h2>Ventas por categoría</h2>
-      <ng-container [ngTemplateOutlet]="donaTpl"
-        [ngTemplateOutletContext]="{ $implicit: categoriaDona(), moneda: true, unidad: 'vendido' }" />
-    </section>
-    <section class="panel c4">
-      <h2>Ingresos por método de pago</h2>
-      <ng-container [ngTemplateOutlet]="donaTpl"
-        [ngTemplateOutletContext]="{ $implicit: metodoDona(), moneda: true, unidad: 'cobrado' }" />
-    </section>
-    <section class="panel c4">
+
+
+    <section class="panel c6">
       <h2>Alcaldías con más folios</h2>
       <ng-container [ngTemplateOutlet]="barrasTpl"
         [ngTemplateOutletContext]="{ $implicit: alcaldiasTop(), color: 'var(--acento)' }" />
     </section>
 
+    <!-- ============ Tablas de atención ============ -->
     <section class="panel c6 panel-alerta">
       <h2>Folios cancelados recientes</h2>
       <div class="tabla-caja">
@@ -242,7 +266,7 @@
           <tbody>
             @for (r of canceladasFilas(); track r.folio) {
               <tr>
-                <td class="g-folio tabla-folio">{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
+                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
                 <td class="der">{{ r.total }}</td>
               </tr>
             } @empty {
@@ -252,6 +276,7 @@
         </table>
       </div>
     </section>
+
     <section class="panel c6 panel-aviso">
       <h2>Folios sin ticket</h2>
       <div class="tabla-caja">
@@ -262,7 +287,7 @@
           <tbody>
             @for (r of sinTicketFilas(); track r.folio) {
               <tr>
-                <td class="g-folio tabla-folio">{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
+                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
                 <td class="der">{{ r.total }}</td>
               </tr>
             } @empty {
