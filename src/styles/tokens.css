@@ -4,18 +4,21 @@
  * ========================================================= */
 :root {
   /* Tipografía */
-  --g-font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  /* Atkinson Hyperlegible: diseñada para máxima legibilidad (letras que no se confunden: 1 l I, 0 O).
+   * Barlow Semi Condensed: la voz de los letreros de ferretería y de los folios impresos. */
+  --g-font: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --g-font-display: "Barlow Semi Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
   --g-fs-sm: 1rem;        /* 16px: mínimo para cualquier texto que se lee */
   --g-fs-base: 1.0625rem; /* 17px: texto normal */
   --g-fs-lg: 1.25rem;
-  --g-fs-xl: 1.6rem;
-  --g-fs-2xl: 2rem;
+  --g-fs-xl: 1.75rem;
+  --g-fs-2xl: 2.4rem;
 
   /* Colores de texto y superficies */
   --g-ink: #111827;
   --g-ink-2: #1f2937;
   --g-muted: #4b5563;      /* 7.5:1 sobre blanco */
-  --g-bg: #f3f5f8;
+  --g-bg: #eceff3;          /* gris mostrador frío */
   --g-card: #ffffff;
   --g-line: #b6c0cc;       /* bordes de controles: se distinguen bien */
   --g-line-soft: #e2e8f0;  /* separadores */
@@ -41,17 +44,19 @@
   --g-gray: #475569;
   --g-gray-soft: #eef1f5;
 
-  /* Campo activo y foco */
-  --g-focus-ring: #1d4ed8;
-  --g-field-active: #fffbea;
+  /* Amarillo de seguridad: SOLO marca dónde está el usuario (campo activo y foco). */
+  --g-yellow: #ffd23f;
+  --g-focus-ring: #0b1f3a;
+  --g-field-active: #fff6cc;
 
   /* Forma */
-  --g-radius: 12px;
-  --g-radius-sm: 8px;
-  --g-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06);
-  --g-shadow-btn: 0 2px 0 rgba(15, 23, 42, 0.18), 0 3px 8px rgba(15, 23, 42, 0.12);
-  --g-shadow-btn-hover: 0 3px 0 rgba(15, 23, 42, 0.18), 0 8px 18px rgba(15, 23, 42, 0.16);
-  --g-shadow-btn-active: 0 0 0 rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.16);
+  /* Regla de la interfaz: solo lo que se puede presionar tiene relieve.
+   * Las superficies (hojas, tarjetas de números) son planas, con borde.
+   * Los botones llevan un canto inferior sólido del color --edge, como una tecla. */
+  --g-radius: 6px;          /* hojas y paneles */
+  --g-radius-sm: 10px;      /* botones y campos */
+  --g-shadow-card: none;
+  --g-sheet-line: #c9d1db;
 
   /* Movimiento */
   --g-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -85,7 +90,8 @@ body {
  * En fondos oscuros (barra superior, login, pie) se cambia --g-focus-ring. */
 :focus-visible {
   outline: 3px solid var(--g-focus-ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--g-yellow) !important;
 }
 
 ::selection {
@@ -110,3 +116,5 @@ app-delivery-pdf {
   line-height: normal;
   color: #000;
 }
+
+h1, h2, h3 { font-family: var(--g-font-display); letter-spacing: 0; }

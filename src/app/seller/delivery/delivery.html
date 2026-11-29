@@ -337,7 +337,7 @@
       <div class="avance-texto">
         <ng-container *ngIf="faltantes.length; else listo">
           Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }}
-          <button type="button" class="link" (click)="irAlSiguiente()">Ir al dato que falta →</button>
+          <button type="button" class="link" (click)="irAlSiguiente()">Ir al dato que falta</button>
         </ng-container>
         <ng-template #listo><span class="listo">✔ Todo listo para guardar</span></ng-template>
       </div>

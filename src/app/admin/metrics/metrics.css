@@ -1,11 +1,12 @@
 :host {
-  --fuente: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fuente: var(--g-font);
+  --fuente-num: var(--g-font-display);
   --fondo: #f8fafc;
   --pista: #f1f5f9;
   --papel: #ffffff;
   --tinta: #0f172a;
   --tinta-suave: #4b5563;
-  --linea: #e2e8f0;
+  --linea: #c9d1db;
   --primario: #023373;
   --primario-tinta: #ffffff;
   --acento: #f97316;
@@ -26,15 +27,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 .tablero {
-  animation: g-fade-up var(--g-med) var(--g-ease) both;
   max-width: 1280px;
   margin: 0 auto;
   padding: 28px 24px 56px;
 }
 
-h1, h2 { font-family: var(--fuente); margin: 0; color: var(--primario); }
-h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
-h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
+h1, h2 { font-family: var(--fuente-num); margin: 0; color: var(--primario); }
+h1 { font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
 
 /* ---------- Cabecera ---------- */
 .cabecera {
@@ -61,13 +61,13 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
   font: 700 1.0625rem var(--fuente);
   text-decoration: none;
   cursor: pointer;
-  box-shadow: var(--g-shadow-btn);
+  box-shadow: 0 3px 0 var(--edge, #8d99a8);
   transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, background 0.15s;
 }
 .btn svg { width: 22px; height: 22px; flex: none; }
-.btn:hover { border-color: var(--primario); background: #e8f0fb; color: var(--primario); transform: translateY(-2px); box-shadow: var(--g-shadow-btn-hover); }
-.btn:active { transform: translateY(1px); box-shadow: var(--g-shadow-btn-active); }
-.btn-primario { background: var(--primario); border-color: var(--primario); color: var(--primario-tinta); }
+.btn:hover { border-color: var(--primario); background: #e8f0fb; color: var(--primario); transform: translateY(-2px); box-shadow: 0 5px 0 var(--edge, #8d99a8); }
+.btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--edge, #8d99a8); }
+.btn-primario { --edge: #00142f; background: var(--primario); border-color: var(--primario); color: var(--primario-tinta); }
 .btn-primario:hover { background: #01224f; border-color: #01224f; color: var(--primario-tinta); }
 
 /* ---------- Filtros ---------- */
@@ -84,12 +84,12 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
   color: var(--tinta);
   font: 600 1rem var(--fuente);
   cursor: pointer;
-  box-shadow: var(--g-shadow-btn);
+  box-shadow: 0 3px 0 var(--edge, #8d99a8);
   transition: transform 0.15s, box-shadow 0.15s, background 0.15s, border-color 0.15s;
 }
-.segmentos button:hover { border-color: var(--primario); color: var(--primario); transform: translateY(-1px); box-shadow: var(--g-shadow-btn-hover); }
-.segmentos button:active { transform: translateY(1px); box-shadow: var(--g-shadow-btn-active); }
-.segmentos button.activo { background: var(--primario); border-color: var(--primario); color: var(--primario-tinta); font-weight: 800; }
+.segmentos button:hover { border-color: var(--primario); color: var(--primario); transform: translateY(-1px); box-shadow: 0 5px 0 var(--edge, #8d99a8); }
+.segmentos button:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--edge, #8d99a8); }
+.segmentos button.activo { --edge: #00142f; background: var(--primario); border-color: var(--primario); color: var(--primario-tinta); font-weight: 800; transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
 .segmentos button.activo::before { content: "✔ "; }
 
 .selector { display: inline-flex; align-items: center; gap: 10px; color: var(--tinta-suave); font-weight: 600; }
@@ -104,7 +104,7 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
   cursor: pointer;
 }
 .selector select:hover { border-color: var(--info); }
-.selector select:focus { outline: none; border-color: var(--g-focus-ring); background: var(--g-field-active); box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.25); }
+.selector select:focus { outline: none; border-color: var(--g-focus-ring); background: var(--g-field-active); box-shadow: 0 0 0 5px var(--g-yellow) !important; }
 
 /* ---------- KPIs (una sola franja) ---------- */
 .kpis {
@@ -118,7 +118,7 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
 .kpi { display: flex; flex-direction: column; padding: 20px 22px; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
 .kpi:nth-child(4n) { border-right: 0; }
 .kpi:nth-child(n + 5) { border-bottom: 0; }
-.kpi-n { color: var(--primario); font: 800 2rem/1.1 var(--fuente); letter-spacing: -0.02em; }
+.kpi-n { color: var(--primario); font: 700 2.4rem/1 var(--fuente-num); font-variant-numeric: tabular-nums; }
 .kpi-t { margin-top: 6px; font-weight: 700; font-size: 1.0625rem; }
 .kpi-s { color: var(--tinta-suave); font-size: 1rem; }
 .kpi-alerta .kpi-n { color: var(--alerta); }
@@ -137,8 +137,7 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
   padding: 24px;
   background: var(--papel);
   border: 1px solid var(--linea);
-  border-radius: 12px;
-  box-shadow: var(--g-shadow-card);
+  border-radius: 6px;
 }
 .panel-alerta { border-top: 4px solid var(--alerta); }
 .panel-aviso { border-top: 4px solid var(--acento); }
@@ -160,7 +159,7 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
 .dona { width: 170px; height: 170px; flex: none; }
 .dona-fondo { fill: none; stroke: var(--linea); stroke-width: 28; }
 .dona-seg { fill: none; stroke-width: 28; }
-.dona-num { fill: var(--primario); font: 700 17px var(--fuente); }
+.dona-num { fill: var(--primario); font: 700 21px var(--fuente-num); }
 .dona-txt { fill: var(--tinta-suave); font-size: 13px; font-family: var(--fuente); }
 
 .leyenda { list-style: none; margin: 0; padding: 0; width: 100%; }
@@ -191,7 +190,7 @@ h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
   justify-content: flex-end;
 }
 .suc-cancel { height: 100%; background: var(--alerta); }
-.suc-num { color: var(--primario); font: 700 1.2rem var(--fuente); }
+.suc-num { color: var(--primario); font: 700 1.5rem var(--fuente-num); }
 .suc-pie { color: var(--tinta-suave); font-size: 1rem; }
 
 /* ---------- Tablas ---------- */
