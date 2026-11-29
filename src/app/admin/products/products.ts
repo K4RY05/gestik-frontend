@@ -1,9 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
+import { statusTone } from '../../shared/ui/status';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { esperarRespuesta } from '../../shared/ui/espera';
 
 export interface CategoriaProducto {
   id_categoria: number;
@@ -34,6 +37,12 @@ export class Products {
 
   // Producto a eliminar
   productToDelete: Producto | null = null;
+
+  // Retroalimentación visual
+  readonly tono = statusTone;
+  readonly guardando = signal(false);
+  readonly eliminando = signal(false);
+  private readonly toast = inject(ToastService);
 
   // Filtros y Búsqueda
   searchTerm: string = '';
@@ -94,12 +103,18 @@ export class Products {
     this.currentProducto = this.getEmptyProducto();
   }
 
-  saveProduct(event: Event): void {
+  async saveProduct(event: Event): Promise<void> {
     event.preventDefault();
 
-    if (!this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.id_categoria) {
+    if (this.guardando() || !this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.id_categoria) {
       return;
     }
+
+    this.guardando.set(true);
+    await esperarRespuesta();
+    this.guardando.set(false);
+    const editando = this.isEditing;
+    const nombre = this.currentProducto.nombre.trim();
 
     if (this.isEditing) {
       // Actualizar producto existente
@@ -125,6 +140,10 @@ export class Products {
 
     this.closeModal();
     this.resetPagination();
+    this.toast.exito(
+      editando ? 'Cambios guardados' : 'Producto agregado',
+      editando ? `Se actualizó "${nombre}".` : `"${nombre}" ya aparece en el catálogo.`
+    );
   }
 
   // --- Modal de Eliminación ---
@@ -138,7 +157,12 @@ export class Products {
     this.isDeleteModalOpen = false;
   }
 
-  confirmDelete(): void {
+  async confirmDelete(): Promise<void> {
+    if (this.eliminando()) return;
+    const nombre = this.productToDelete?.nombre;
+    this.eliminando.set(true);
+    await esperarRespuesta();
+    this.eliminando.set(false);
     if (this.productToDelete) {
       this.productosList = this.productosList.filter(p => p.id_producto !== this.productToDelete!.id_producto);
     }
@@ -148,11 +172,16 @@ export class Products {
     if (this.currentPage > this.totalPages) {
       this.currentPage = Math.max(1, this.totalPages);
     }
+    if (nombre) this.toast.exito('Producto eliminado', `"${nombre}" se quitó del catálogo.`);
   }
 
   // --- Cambiar Estado (Activo/Inactivo) ---
   toggleEstado(producto: Producto): void {
     producto.activo_producto = !producto.activo_producto;
+    this.toast.info(
+      producto.activo_producto ? 'Producto activado' : 'Producto desactivado',
+      producto.activo_producto ? `"${producto.nombre}" quedó marcado como activo.` : `"${producto.nombre}" quedó marcado como inactivo.`
+    );
   }
 
   // --- Filtros y Búsqueda ---

@@ -1,8 +1,9 @@
 .footer-container {
-  background-color: #023373;
+  --g-focus-ring: #fcd34d;
+  background-color: var(--g-ink);
   color: #ffffff;
   padding: 1.5rem 2rem;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--g-font);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   margin-top: auto; /* Empuja el footer al fondo de la pantalla si sobra espacio */
 }
@@ -27,13 +28,13 @@
 .footer-logo {
   font-weight: 800;
   font-size: 1.15rem;
-  letter-spacing: 1px;
+  letter-spacing: -0.01em;
   color: #ffffff;
 }
 
 .footer-description {
-  font-size: 0.85rem;
-  color: #93c5fd; /* Tono azul claro suave para contraste */
+  font-size: 1rem;
+  color: #c9d9ea; /* Tono azul claro suave para contraste */
   margin: 0;
 }
 
@@ -42,29 +43,39 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 0.9rem;
+  font-size: 1rem;
+  flex-wrap: wrap;
 }
 
+/* Enlaces con forma de botón para que se note que se pueden tocar */
 .footer-link {
-  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  color: #ffffff;
+  font-weight: 600;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .footer-link:hover {
-  color: #ffffff;
-  text-decoration: underline;
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: #ffffff;
+  transform: translateY(-1px);
 }
+.footer-link:active { transform: translateY(1px); }
 
 .separator {
-  color: #64748b;
-  font-size: 0.8rem;
+  display: none;
 }
 
 /* Copyright derecho */
 .footer-copyright {
-  font-size: 0.85rem;
-  color: #94a3b8;
+  font-size: 1rem;
+  color: #cbd5e1;
 }
 
 .footer-copyright p {

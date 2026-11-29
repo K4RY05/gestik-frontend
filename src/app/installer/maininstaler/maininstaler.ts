@@ -1,9 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf'; // ajusta la ruta
+import { statusTone } from '../../shared/ui/status';
+import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { esperarRespuesta } from '../../shared/ui/espera';
 
 interface InstallationOrder {
   folio: string;
@@ -13,7 +17,7 @@ interface InstallationOrder {
 }
 
 @Component({
-  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
+  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
   selector: 'app-maininstaler',
   styleUrl: './maininstaler.css',
   templateUrl: './maininstaler.html',
@@ -24,6 +28,36 @@ export class Maininstaler implements OnInit {
   assignedTicketsCount: number = 1000;
 
   installationOrders: InstallationOrder[] = [];
+  readonly tono = statusTone;
+
+  // Paginación de la tabla: 10 folios por página
+  readonly pageSize = 10;
+  currentPage = 1;
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.installationOrders.length / this.pageSize));
+  }
+
+  get paginatedOrders(): InstallationOrder[] {
+    const inicio = (this.currentPage - 1) * this.pageSize;
+    return this.installationOrders.slice(inicio, inicio + this.pageSize);
+  }
+
+  get rangoInicio(): number {
+    return this.installationOrders.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
+  }
+
+  get rangoFin(): number {
+    return Math.min(this.currentPage * this.pageSize, this.installationOrders.length);
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) this.currentPage = page;
+  }
+  private readonly toast = inject(ToastService);
+
+  /** true mientras se guarda el ticket: muestra "Guardando…" en el botón. */
+  readonly guardando = signal(false);
 
   isModalOpen: boolean = false;
   selectedOrder: InstallationOrder | null = null;
@@ -70,10 +104,22 @@ export class Maininstaler implements OnInit {
     this.selectedOrder = null;
   }
 
-  onSaveTicket(): void {
-    if (this.editForm.valid && this.selectedOrder) {
-      console.log(`Guardando ticket para el folio ${this.selectedOrder.folio}:`, this.editForm.value.ticketFolio);
+  /** El aviso de error aparece solo después de que el usuario tocó el campo. */
+  get ticketInvalido(): boolean {
+    const c = this.editForm.get('ticketFolio');
+    return !!c && c.invalid && c.touched;
+  }
+
+  async onSaveTicket(): Promise<void> {
+    if (this.editForm.valid && this.selectedOrder && !this.guardando()) {
+      const folio = this.selectedOrder.folio;
+      const ticket = this.editForm.value.ticketFolio;
+      this.guardando.set(true);
+      console.log(`Guardando ticket para el folio ${folio}:`, ticket);
+      await esperarRespuesta();
+      this.guardando.set(false);
       this.onCloseModal();
+      this.toast.exito('Ticket registrado', `El folio ${folio} quedó ligado al ticket ${ticket}.`);
     }
   }
 

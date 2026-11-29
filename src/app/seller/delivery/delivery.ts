@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators,
@@ -8,6 +8,9 @@ import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
 import { DeliveryPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf'; // ajusta la ruta a donde quedó tu componente
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { esperarRespuesta } from '../../shared/ui/espera';
+import { mensajeAmable } from '../../shared/ui/mensajes';
 
 type Seccion = 'venta' | 'cliente' | 'entrega' | 'productos' | 'pago';
 
@@ -114,6 +117,9 @@ export class Delivery implements OnInit {
 
   intentoEnvio = false;
   guardadoOk = false;
+  /** true mientras se guarda: el botón muestra "Guardando…" y no admite doble clic. */
+  readonly guardando = signal(false);
+  private readonly toast = inject(ToastService);
   faltantes: Pendiente[] = [];
   progreso = 0;
   totales: Totales = calcularTotales({});
@@ -443,12 +449,7 @@ export class Delivery implements OnInit {
   }
 
   mensaje(key: string): string {
-    const c = this.registroForm.get(key);
-    if (c?.hasError('required')) return 'Campo obligatorio';
-    if (c?.hasError('minlength')) return 'Escribe al menos 3 caracteres';
-    if (c?.hasError('min')) return 'No puede ser negativo';
-    if (c?.hasError('pattern')) return key === 'cp' ? 'Debe tener 5 dígitos' : 'Debe tener 10 dígitos';
-    return 'Valor no válido';
+    return mensajeAmable(key, this.registroForm.get(key));
   }
 
   private recalcular(): void {
@@ -574,23 +575,38 @@ export class Delivery implements OnInit {
     };
   }
 
-  guardar(): void {
+  async guardar(): Promise<void> {
+    if (this.guardando()) return;
     this.intentoEnvio = true;
     this.guardadoOk = false;
     this.recalcular();
 
     if (this.registroForm.invalid) {
       this.registroForm.markAllAsTouched();
+      this.avisarFaltantes();
       this.irAlSiguiente();
       return;
     }
 
     const datosFinales = this.armarDatos();
+    this.guardando.set(true);
     console.log('Formato de entrega listo para enviar a la base de datos:', datosFinales);
+    await esperarRespuesta();
+    this.guardando.set(false);
 
     this.recordar(datosFinales);
     this.guardadoOk = true;
+    this.toast.exito('Folio de entrega emitido', 'Quedó registrado. Ya puedes imprimirlo.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Aviso amable cuando faltan datos: dice cuántos y que se marcaron en rojo. */
+  private avisarFaltantes(): void {
+    const n = this.faltantes.length;
+    this.toast.error(
+      n === 1 ? 'Falta 1 dato para emitir el folio' : `Faltan ${n} datos para emitir el folio`,
+      'El cursor ya está en el primero. Los demás están marcados en rojo.'
+    );
   }
 
   /** Limpia el formulario para capturar otro, conservando sucursal y vendedor. */
@@ -616,6 +632,7 @@ export class Delivery implements OnInit {
 
     if (this.registroForm.invalid) {
       this.registroForm.markAllAsTouched();
+      this.avisarFaltantes();
       this.irAlSiguiente();
       return;
     }

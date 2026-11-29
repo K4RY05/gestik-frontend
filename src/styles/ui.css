@@ -1,0 +1,159 @@
+/* =========================================================
+ *  Piezas de interfaz compartidas
+ * ========================================================= */
+
+/* ---------- Iconos por máscara (heredan el color del texto) ---------- */
+.ui-status__icon,
+.ui-ico {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  background-color: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat;
+  mask: var(--ico) center / contain no-repeat;
+}
+
+:root {
+  --ico-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E");
+  --ico-progress: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='23 4 23 10 17 10'/%3E%3Cpolyline points='1 20 1 14 7 14'/%3E%3Cpath d='M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15'/%3E%3C/svg%3E");
+  --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/%3E%3Cpolyline points='22 4 12 14.01 9 11.01'/%3E%3C/svg%3E");
+  --ico-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='15' y1='9' x2='9' y2='15'/%3E%3Cline x1='9' y1='9' x2='15' y2='15'/%3E%3C/svg%3E");
+  --ico-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='10' y1='15' x2='10' y2='9'/%3E%3Cline x1='14' y1='15' x2='14' y2='9'/%3E%3C/svg%3E");
+  --ico-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+  --ico-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' y1='16' x2='12' y2='12'/%3E%3Cline x1='12' y1='8' x2='12.01' y2='8'/%3E%3C/svg%3E");
+  --ico-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cline x1='12' y1='9' x2='12' y2='13'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E");
+}
+
+.ui-ico--alert { --ico: var(--ico-alert); }
+.ui-ico--check { --ico: var(--ico-check); }
+.ui-ico--info { --ico: var(--ico-info); }
+.ui-ico--lock { --ico: var(--ico-lock); }
+
+/* ---------- Estados de ticket: color suave + icono + texto ---------- */
+.ui-status {
+  --ico: var(--ico-info);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 34px;
+  padding: 0.3rem 0.85rem 0.3rem 0.65rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--g-fs-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--g-gray-soft);
+  color: var(--g-gray);
+}
+.ui-status[data-tone="pendiente"]  { --ico: var(--ico-clock);    background: var(--g-amber-soft); color: var(--g-amber); }
+.ui-status[data-tone="proceso"]    { --ico: var(--ico-progress); background: var(--g-blue-soft);  color: var(--g-blue); }
+.ui-status[data-tone="completado"] { --ico: var(--ico-check);    background: var(--g-green-soft); color: var(--g-green); }
+.ui-status[data-tone="activo"]     { --ico: var(--ico-check);    background: var(--g-green-soft); color: var(--g-green); }
+.ui-status[data-tone="cancelado"]  { --ico: var(--ico-x);        background: var(--g-red-soft);   color: var(--g-red); }
+.ui-status[data-tone="inactivo"]   { --ico: var(--ico-pause);    background: var(--g-gray-soft);  color: var(--g-gray); }
+
+/* ---------- Botón en espera: girador + bloqueo de doble clic ---------- */
+.is-loading {
+  position: relative;
+  pointer-events: none;
+  cursor: progress !important;
+}
+.is-loading::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.5em;
+  vertical-align: -0.2em;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: g-spin 0.7s linear infinite;
+}
+.is-loading > svg { display: none; }
+
+/* ---------- Mensajes amables ---------- */
+.ui-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--g-fs-sm);
+  color: var(--g-muted);
+}
+
+/* ---------- Avisos flotantes (confirmaciones) ---------- */
+.ui-toasts {
+  position: fixed;
+  z-index: 3000;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.ui-toast {
+  --ico: var(--ico-check);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--g-radius);
+  border: 2px solid currentColor;
+  border-left-width: 8px;
+  background: var(--g-green-soft);
+  color: var(--g-green);
+  box-shadow: 0 14px 34px rgba(11, 31, 58, 0.28);
+  pointer-events: auto;
+  animation: g-toast-in 0.35s var(--g-ease) both;
+}
+.ui-toast.saliendo { animation: g-toast-out 0.25s ease-in both; }
+.ui-toast[data-tipo="error"] { --ico: var(--ico-alert); background: var(--g-red-soft); color: var(--g-red); }
+.ui-toast[data-tipo="info"]  { --ico: var(--ico-info);  background: var(--g-blue-soft); color: var(--g-blue); }
+.ui-toast .ui-ico { width: 28px; height: 28px; margin-top: 1px; }
+.ui-toast__texto { display: flex; flex-direction: column; gap: 2px; }
+.ui-toast__titulo { font-family: var(--g-font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.15; }
+.ui-toast__detalle { font-size: var(--g-fs-sm); color: var(--g-ink-2); }
+
+@media (max-width: 600px) {
+  /* En celular van arriba para no tapar la barra de Guardar */
+  .ui-toasts { left: 16px; right: 16px; top: 16px; bottom: auto; width: auto; }
+}
+
+/* ---------- Animaciones ---------- */
+@keyframes g-spin { to { transform: rotate(360deg); } }
+@keyframes g-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes g-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes g-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes g-toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes g-toast-out {
+  to { opacity: 0; transform: translateX(24px); }
+}
+@keyframes g-attention {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+.ui-hint--error { color: var(--g-red); font-weight: 600; }
+.ui-hint .ui-ico { width: 1.2em; height: 1.2em; }
+.modal-form .ui-hint { margin-top: 8px; }
+.modal-input-field[aria-invalid="true"], .modal-input-field.ng-invalid.ng-touched {
+  border-color: var(--g-red);
+  background-color: var(--g-red-soft);
+}

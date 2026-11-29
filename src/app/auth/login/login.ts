@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { esperarRespuesta } from '../../shared/ui/espera';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, RouterModule],
@@ -12,6 +13,8 @@ import { RouterModule } from '@angular/router';
 export class Login {
   loginForm: FormGroup;
   hidePassword = true;
+  /** true mientras se envían los datos: el botón muestra "Entrando…". */
+  readonly enviando = signal(false);
 
   constructor(private fb: FormBuilder) {
     this.loginForm = this.fb.group({
@@ -24,11 +27,25 @@ export class Login {
     this.hidePassword = !this.hidePassword;
   }
 
-  onSubmit() {
+  /** Muestra el mensaje de un campo solo después de que el usuario lo tocó o intentó entrar. */
+  invalido(campo: 'username' | 'password'): boolean {
+    const c = this.loginForm.get(campo);
+    return !!c && c.invalid && c.touched;
+  }
+
+  async onSubmit() {
+    if (this.enviando()) return;
     if (this.loginForm.valid) {
+      this.enviando.set(true);
       console.log('Formulario enviado:', this.loginForm.value);
       // Aquí iría la llamada a tu servicio de autenticación
+      await esperarRespuesta();
+      this.enviando.set(false);
     } else {
+      // Marca los campos para que aparezcan los mensajes y lleva el cursor al primero vacío
+      this.loginForm.markAllAsTouched();
+      const primero = this.loginForm.get('username')?.invalid ? 'username' : 'password';
+      document.getElementById(primero)?.focus();
       console.log('Formulario inválido');
     }
   }

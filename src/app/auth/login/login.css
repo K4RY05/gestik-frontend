@@ -5,7 +5,7 @@
   align-items: center;
   min-height: 100vh;
   background-color: #FFFFFF;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--g-font);
   padding-right: 10vw;
 
   background-image: url('/login.png'); 
@@ -16,16 +16,18 @@
 
 /* Tarjeta del Login */
 .login-card {
-  background-color: #023373; 
+  --g-focus-ring: #fcd34d;
+  background-color: var(--g-blue-deep);
   color: #FFFFFF;
   width: 480px;
-  height: 650px;
-  border-radius: 24px;
+  min-height: 650px;
+  border-radius: var(--g-radius-sm);
+  border-top: 6px solid var(--g-orange);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 60px;
-  box-shadow: 0px 4px 25px 10px rgba(0, 0, 0, 0.5); 
+  padding: 48px 60px;
+  box-shadow: 0 24px 60px rgba(23, 50, 77, 0.45);
   box-sizing: border-box;
 }
 
@@ -36,17 +38,18 @@
 
 /* Títulos */
 .login-title {
-  font-size: 36px;
-  font-weight: 700;
+  font-family: var(--g-font-display);
+  font-size: 2.6rem;
+  font-weight: 900;
   margin-bottom: 12px;
   line-height: 1.2;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.02em;
 }
 
 .login-subtitle {
-  font-size: 16px;
+  font-size: 18px;
   color: #FFFFFF;
-  margin-bottom: 48px;
+  margin-bottom: 40px;
   font-weight: 400;
 }
 
@@ -64,33 +67,51 @@
 }
 
 .form-label {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   color: #FFFFFF;
 }
 
 /* Estilos de los inputs */
 .form-input {
   background-color: transparent;
-  border: 2px solid #F16E0C; 
-  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--g-radius-field);
   color: #FFFFFF;
   padding: 16px 20px;
-  font-size: 16px;
+  font-size: 18px;
   width: 100%;
+  min-height: 58px;
   box-sizing: border-box;
   font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
+.form-input:hover { border-color: #ffffff; }
 
 /* Color del placeholder */
 .form-input::placeholder {
-  color: #A3A3A3;
+  color: #c7d2e0;
   opacity: 1;
 }
 
+/* Campo activo: borde amarillo grueso y fondo más claro */
 .form-input:focus {
   outline: none;
-  border-color: #ff8c3a;
+  border-color: #fcd34d;
+  background-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 5px rgba(255, 210, 63, 0.45) !important;
+}
+.is-invalid .form-input { border-color: #fca5a5; background-color: rgba(252, 165, 165, 0.12); }
+.form-msg {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--g-red-soft); color: var(--g-red-hover);
+  font-size: 16px; font-weight: 600; line-height: 1.35;
+  animation: g-fade-up 0.15s ease both;
+}
+.form-msg::before {
+  content: ""; flex: none; width: 1.2em; height: 1.2em; margin-top: 0.05em; background: currentColor;
+  -webkit-mask: var(--ico-alert) center / contain no-repeat; mask: var(--ico-alert) center / contain no-repeat;
 }
 
 /* Contenedor para el icono de contraseña */
@@ -100,24 +121,34 @@
 
 .form-input[type="password"], 
 .form-input[type="text"] {
-  padding-right: 56px;
+  padding-right: 128px;
 }
+#username.form-input { padding-right: 20px; }
 
 /* Botón de visibilidad de contraseña (SVG) */
 .password-toggle-icon {
   position: absolute;
-  right: 16px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
+  min-height: 42px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 8px;
   color: #FFFFFF;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
 }
+.password-toggle-icon:hover { background: rgba(255, 255, 255, 0.24); border-color: #fff; }
+.password-toggle-icon svg { width: 20px; height: 20px; }
 
 /* Enlace de recuperación */
 .forgot-password-container {
@@ -138,24 +169,40 @@
 
 /* Botón Iniciar Sesión */
 .submit-button {
-  background-color: #F16E0C; 
-  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  box-shadow: 0 5px 0 var(--g-orange-edge);
+  background-color: var(--g-orange);
+  color: var(--g-ink);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--g-radius-sm);
   padding: 18px;
+  font-family: inherit;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, transform 0.15s, box-shadow 0.15s;
   margin-top: 24px;
   width: 100%;
 }
 
 .submit-button:hover:not(:disabled) {
-  background-color: #d56000;
+  background-color: var(--g-orange-hover);
+  transform: translateY(-2px);
+}
+.submit-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--g-orange-edge);
 }
 
 .submit-button:disabled {
   background-color: #a5a5a5;
   cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .login-page-container { justify-content: center; padding: 16px; }
+  .login-card { width: 100%; min-height: 0; padding: 36px 24px; }
+  .login-title { font-size: 30px; }
 }

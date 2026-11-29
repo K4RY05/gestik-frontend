@@ -7,28 +7,31 @@
   <header class="encabezado">
     <div>
       <h1>Formato de entrega</h1>
-      <p class="ayuda">Los campos con <b class="req">*</b> son obligatorios. Enter pasa al siguiente campo.</p>
+      <p class="ayuda">Los datos marcados con <b class="req">*</b> son obligatorios. Al presionar <kbd>Enter</kbd> pasas al siguiente dato.</p>
     </div>
     <div class="meta">
       <div class="field field-sm">
         <label for="f-folio">Folio de entrega</label>
-        <input id="f-folio" type="text" formControlName="folio" class="folio">
+        <input id="f-folio" type="text" formControlName="folio" class="folio" aria-describedby="f-folio-nota">
+        <small class="bloqueado" id="f-folio-nota">Lo asigna el sistema al emitir</small>
       </div>
       <div class="field field-sm" [class.is-invalid]="invalido('fecha')">
-        <label for="f-fecha">Fecha <b class="req">*</b></label>
-        <input id="f-fecha" type="date" formControlName="fecha">
+        <label for="f-fecha">Fecha de alta</label>
+        <input id="f-fecha" type="date" formControlName="fecha" aria-describedby="f-fecha-nota">
+        <small class="bloqueado" id="f-fecha-nota">Es la fecha de hoy y no cambia</small>
         <small class="msg" *ngIf="invalido('fecha')">{{ mensaje('fecha') }}</small>
       </div>
     </div>
   </header>
 
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
-    <span>Formato de entrega guardado correctamente.</span>
-    <button type="button" class="btn-nuevo" (click)="nuevo()">Capturar otro</button>
+    <span>Folio de entrega emitido. Ya puedes imprimirlo.</span>
+    <button type="button" class="btn-nuevo" (click)="nuevo()">Emitir otra entrega</button>
   </div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
-    <strong>Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }} para guardar</strong>
+    <strong>Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }} para emitir el folio</strong>
+    <span>Toca un dato para ir directo a él:</span>
     <div class="alerta-lista">
       <button type="button" *ngFor="let p of faltantes" (click)="irA(p.id)">{{ p.label }}</button>
     </div>
@@ -226,7 +229,7 @@
             <td data-label="Importe" class="num total-celda">{{ importe(fila) | currency:'MXN':'symbol-narrow' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaProducto(i)"
-                      [disabled]="productos.length === 1" title="Quitar fila" aria-label="Quitar fila">✕</button>
+                      [disabled]="productos.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
@@ -336,9 +339,9 @@
       <div class="avance-texto">
         <ng-container *ngIf="faltantes.length; else listo">
           Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }}
-          <button type="button" class="link" (click)="irAlSiguiente()">Ir al siguiente</button>
+          <button type="button" class="link" (click)="irAlSiguiente()">Ir al dato que falta</button>
         </ng-container>
-        <ng-template #listo>Todo listo para guardar</ng-template>
+        <ng-template #listo><span class="listo">Todo listo para emitir</span></ng-template>
       </div>
       <div class="avance-pista" role="progressbar" [attr.aria-valuenow]="progreso" aria-valuemin="0" aria-valuemax="100">
         <div class="avance-relleno" [style.width.%]="progreso" [class.completo]="!faltantes.length"></div>
@@ -347,9 +350,11 @@
     <div class="barra-total"><span>Total a pagar</span>{{ totales.total | currency:'MXN':'symbol-narrow' }}</div>
     <div class="barra-total barra-saldo"><span>Saldo</span>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</div>
     <div class="acciones">
-      <button type="submit" class="btn btn-guardar">Guardar</button>
-      <button type="button" class="btn btn-orden" (click)="imprimir()">Imprimir</button>
-      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
+      <button type="submit" class="btn btn-guardar" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+        {{ guardando() ? 'Emitiendo…' : 'Emitir folio' }}
+      </button>
+      <button type="button" class="btn btn-orden" (click)="imprimir()">Imprimir entrega</button>
+      <button type="button" class="btn btn-salir" (click)="goToMain()">Volver a mis folios</button>
     </div>
   </div>
 </form>
