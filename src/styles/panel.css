@@ -435,3 +435,11 @@
   .custom-table .actions-cell .delete-btn { flex: 1 1 100%; margin: 10px 0 0; }
   .custom-table .actions-cell .delete-btn::before { left: 0; right: 0; top: -7px; bottom: auto; width: auto; height: 2px; }
 }
+
+/* Tablero admin (global para no exceder el presupuesto de CSS del componente) */
+/* Medio de contacto: dato informativo, en azul (no es alerta) */
+app-metrics .alerta.alerta-medio { --ico: var(--ico-info); background: var(--g-blue-soft); color: var(--g-blue); }
+app-metrics .medios { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+app-metrics .medios li { display: flex; gap: 8px; align-items: baseline; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: #fff; color: var(--tinta); font-size: 1rem; }
+app-metrics .medios b { color: var(--g-blue); font-variant-numeric: tabular-nums; }
+

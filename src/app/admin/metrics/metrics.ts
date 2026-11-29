@@ -10,6 +10,9 @@ import { statusTone } from '../../shared/ui/status';
  *  Tipos que reflejan las tablas de Proyecto.sql
  * ========================================================= */
 type Estatus = 'pendiente' | 'completada' | 'cancelada';
+/** Mismas opciones que "Medio de venta" en el Formato de entrega. */
+type MedioContacto = 'WhatsApp' | 'Facebook' | 'Llamada';
+export const MEDIOS_CONTACTO: MedioContacto[] = ['WhatsApp', 'Facebook', 'Llamada'];
 
 interface Empleado { id_empleado: number; nombre: string; sucursal: string; rol: 'Vendedor' | 'Instalador'; }
 interface Cliente { id_cliente: number; nombre: string; }
@@ -29,6 +32,7 @@ interface Orden {
   id_cliente: number;
   id_metodo: number;
   id_empleado: number;         // vendedor que levantó el folio
+  medio_contacto: MedioContacto; // cómo llegó el cliente
 }
 interface Detalle { id_orden: number; id_producto: number; cantidad: number; precio_unitario: number; }
 interface Asignacion { id_empleado: number; id_orden: number; }   // instalador asignado
@@ -141,6 +145,8 @@ function crearDatos(): DatosDashboard {
       id_cliente: cliente.id_cliente,
       id_metodo: pick(metodos).id_metodo,
       id_empleado: pick(vend).id_empleado,
+      // Reparto fijo por folio para no alterar el resto de los datos de ejemplo
+      medio_contacto: (['WhatsApp', 'WhatsApp', 'Facebook', 'Llamada', 'WhatsApp', 'Facebook', 'Llamada'] as MedioContacto[])[(i * 3) % 7],
     });
     if (estatus !== 'cancelada' && rnd() > 0.1) {
       const primero = pick(inst);
@@ -239,7 +245,17 @@ export class Metrics {
     const conInst = new Set(this.datos().asignaciones.map(a => a.id_orden));
     return this.activas().filter(o => !conInst.has(o.id_orden));
   });
-  readonly vencidos = computed(() => this.activas().filter(o => o.fecha_programada < HOY));
+
+  /** Folios por medio de contacto, del más usado al menos usado. */
+  readonly medios = computed(() => {
+    const os = this.ordenes();
+    return MEDIOS_CONTACTO
+      .map(medio => {
+        const n = os.filter(o => o.medio_contacto === medio).length;
+        return { medio, n, pct: os.length ? Math.round((n / os.length) * 100) : 0 };
+      })
+      .sort((a, b) => b.n - a.n);
+  });
 
   /* ---- KPIs ---- */
   readonly kpis = computed(() => {
@@ -254,7 +270,6 @@ export class Metrics {
       tasaCancel: os.length ? (cancel / os.length) * 100 : 0,
       sinTicket: this.sinTicket().length,
       sinInstalador: this.sinInstalador().length,
-      vencidos: this.vencidos().length,
       completados: os.filter(o => o.estatus_orden === 'completada').length,
       clientes: new Set(os.map(o => o.id_cliente)).size,
       unidades: this.detallesV().reduce((s, d) => s + d.cantidad, 0),

@@ -122,7 +122,6 @@ h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
 .alerta-n { font: 700 2.6rem/1 var(--fuente-num); font-variant-numeric: tabular-nums; }
 .alerta-txt { display: flex; flex-direction: column; color: var(--tinta); font-size: 1rem; }
 .alerta-txt strong { font-size: 1.15rem; color: inherit; }
-
 /* ---------- KPIs generales ---------- */
 .kpis {
   display: grid;

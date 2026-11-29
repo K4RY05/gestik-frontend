@@ -104,10 +104,15 @@
         <span class="alerta-n">{{ kpis().sinInstalador }}</span>
         <span class="alerta-txt"><strong>Sin instalador</strong>pendientes de asignar</span>
       </div>
-      <div class="alerta" data-tone="cancelado" [class.en-cero]="!kpis().vencidos">
+      <div class="alerta alerta-medio" data-tone="neutral">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
-        <span class="alerta-n">{{ kpis().vencidos }}</span>
-        <span class="alerta-txt"><strong>Vencidos</strong>fecha programada pasada</span>
+        <span class="alerta-n">{{ medios()[0].pct }}%</span>
+        <span class="alerta-txt"><strong>Medio de contacto</strong>{{ medios()[0].medio }} es el más usado</span>
+        <ul class="medios" aria-label="Folios por medio de contacto">
+          @for (m of medios(); track m.medio) {
+            <li><span>{{ m.medio }}</span><b>{{ m.n }}</b></li>
+          }
+        </ul>
       </div>
     </div>
   </section>
