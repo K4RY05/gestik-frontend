@@ -3,6 +3,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
+import { fechaClara } from '../../shared/ui/fecha-clara';
+import { statusTone } from '../../shared/ui/status';
 
 /* =========================================================
  *  Tipos que reflejan las tablas de Proyecto.sql
@@ -190,12 +192,14 @@ export class Metrics {
 
   /* ---- Constantes de gráficas ---- */
   readonly paleta = ['#023373', '#f97316', '#3b82f6', '#64748b', '#22c55e', '#dc2626'];
+  readonly tono = statusTone;
   readonly RADIO = 70;
   readonly CIRC = 2 * Math.PI * this.RADIO;
   private readonly estatusInfo: Record<Estatus, { texto: string; color: string }> = {
-    completada: { texto: 'Completada', color: '#22c55e' },
-    pendiente: { texto: 'Pendiente', color: '#f97316' },
-    cancelada: { texto: 'Cancelada', color: '#dc2626' },
+    // Mismos tonos que las etiquetas de estado (.ui-status): verde, ámbar y rojo
+    completada: { texto: 'Completada', color: '#15803d' },
+    pendiente: { texto: 'Pendiente', color: '#d97706' },
+    cancelada: { texto: 'Cancelada', color: '#b91c1c' },
   };
 
   /* ---- Mapas de búsqueda ---- */
@@ -337,7 +341,7 @@ export class Metrics {
       x: n === 1 ? W / 2 : PX + (i * (W - PX * 2)) / (n - 1),
       y: H - PY - (valores[i] / max) * (H - PY * 2),
       valor: valores[i],
-      label: `${k.slice(8, 10)}/${k.slice(5, 7)}`,
+      label: fechaClara(k, false),
     }));
     const linea = puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const base = H - PY;
@@ -363,7 +367,7 @@ export class Metrics {
   }
 
   private fecha(iso: string) {
-    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    return fechaClara(iso);
   }
 
   private filas(os: Orden[]) {

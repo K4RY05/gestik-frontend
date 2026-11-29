@@ -65,7 +65,7 @@
           <tr *ngFor="let item of paginatedOrders">
             <td data-label="Folio"><span class="folio-pill">{{ item.folio }}</span></td>
             <td data-label="Cliente" class="text-dark">{{ item.name }}</td>
-            <td data-label="Fecha" class="text-muted">{{ item.date }}</td>
+            <td data-label="Fecha" class="text-muted">{{ item.date | fechaClara }}</td>
             <td data-label="Estado">
               <span class="ui-status" [attr.data-tone]="tono(item.status)">
                 <span class="ui-status__icon" aria-hidden="true"></span>

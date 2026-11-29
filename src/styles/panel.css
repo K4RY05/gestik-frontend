@@ -413,3 +413,25 @@
 /* Mientras guarda, el botón conserva su color (no parece "apagado") */
 .btn-save.is-loading:disabled { background: var(--g-blue); border-color: var(--g-blue); color: #fff; opacity: 0.92; }
 .btn-delete-confirm.is-loading:disabled { background: var(--g-red); border-color: var(--g-red); color: #fff; opacity: 0.92; }
+
+/* ---------- Eliminar apartado de Editar (evita borrar por error) ---------- */
+@media (min-width: 761px) {
+  .actions-cell:has(.delete-btn) { flex-wrap: nowrap; }
+}
+.actions-cell .delete-btn {
+  position: relative;
+  margin-left: 22px;
+}
+.actions-cell .delete-btn::before {
+  content: "";
+  position: absolute;
+  left: -14px; top: 8px; bottom: 8px;
+  width: 2px; border-radius: 1px;
+  background: var(--g-line-soft);
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .custom-table .actions-cell:has(.delete-btn) { flex-wrap: wrap; }
+  .custom-table .actions-cell .delete-btn { flex: 1 1 100%; margin: 10px 0 0; }
+  .custom-table .actions-cell .delete-btn::before { left: 0; right: 0; top: -7px; bottom: auto; width: auto; height: 2px; }
+}

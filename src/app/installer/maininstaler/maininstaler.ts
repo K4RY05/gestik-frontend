@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf'; // ajusta la ruta
 import { statusTone } from '../../shared/ui/status';
+import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
 
@@ -16,7 +17,7 @@ interface InstallationOrder {
 }
 
 @Component({
-  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
+  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
   selector: 'app-maininstaler',
   styleUrl: './maininstaler.css',
   templateUrl: './maininstaler.html',

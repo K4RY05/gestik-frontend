@@ -354,3 +354,19 @@
 .registro .alerta-error > strong::before {
   -webkit-mask-image: var(--ico-alert); mask-image: var(--ico-alert);
 }
+
+/* ---------- Pasos numerados: la captura sigue un orden (1, 2, 3, 4…) ---------- */
+.registro { counter-reset: paso; }
+.registro .seccion { counter-increment: paso; }
+.registro .seccion-head h2 { display: flex; align-items: center; gap: 12px; }
+.registro .seccion-head h2::before {
+  content: counter(paso);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--g-gray-soft); color: var(--g-ink-2); border: 2px solid var(--g-sheet-line);
+  font-family: var(--g-font-display); font-size: 1.35rem; font-weight: 700;
+  transition: background-color var(--g-med), color var(--g-med), border-color var(--g-med);
+}
+.registro .seccion[data-estado="pendiente"] .seccion-head h2::before { background: var(--blue); border-color: var(--blue); color: #fff; }
+.registro .seccion[data-estado="ok"] .seccion-head h2::before { background: var(--ok); border-color: var(--ok); color: #fff; }
+.registro .seccion[data-estado="error"] .seccion-head h2::before { background: var(--err); border-color: var(--err); color: #fff; }

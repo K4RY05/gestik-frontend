@@ -1,5 +1,5 @@
 <app-navbar></app-navbar>
-<ng-template #donaTpl let-d let-moneda="moneda" let-unidad="unidad">
+<ng-template #donaTpl let-d let-moneda="moneda" let-unidad="unidad" let-estados="estados">
   <div class="dona-caja">
     <svg viewBox="0 0 200 200" class="dona" role="img" [attr.aria-label]="'Distribución de ' + unidad">
       <circle cx="100" cy="100" [attr.r]="RADIO" class="dona-fondo" />
@@ -19,8 +19,12 @@
     <ul class="leyenda">
       @for (s of d.segs; track s.label) {
         <li>
-          <i class="punto" [style.background]="s.color"></i>
-          <span class="ley-nombre">{{ s.label }}</span>
+          @if (estados) {
+            <span class="ley-nombre"><span class="ui-status" [attr.data-tone]="tono(s.label)"><span class="ui-status__icon" aria-hidden="true"></span>{{ s.label }}</span></span>
+          } @else {
+            <i class="punto" [style.background]="s.color"></i>
+            <span class="ley-nombre">{{ s.label }}</span>
+          }
           <strong>{{ s.pct.toFixed(0) }}%</strong>
         </li>
       }
@@ -86,6 +90,28 @@
     </label>
   </section>
 
+  <!-- ============ Lo que requiere atención (primero) ============ -->
+  <section class="atencion" aria-labelledby="atencion-titulo">
+    <h2 id="atencion-titulo" class="atencion-titulo">Requieren atención</h2>
+    <div class="alertas">
+      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinTicket">
+        <span class="ui-ico alerta-ico" aria-hidden="true"></span>
+        <span class="alerta-n">{{ kpis().sinTicket }}</span>
+        <span class="alerta-txt"><strong>Sin ticket</strong>requieren captura</span>
+      </div>
+      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinInstalador">
+        <span class="ui-ico alerta-ico" aria-hidden="true"></span>
+        <span class="alerta-n">{{ kpis().sinInstalador }}</span>
+        <span class="alerta-txt"><strong>Sin instalador</strong>pendientes de asignar</span>
+      </div>
+      <div class="alerta" data-tone="cancelado" [class.en-cero]="!kpis().vencidos">
+        <span class="ui-ico alerta-ico" aria-hidden="true"></span>
+        <span class="alerta-n">{{ kpis().vencidos }}</span>
+        <span class="alerta-txt"><strong>Vencidos</strong>fecha programada pasada</span>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ KPIs ============ -->
   <section class="kpis" aria-label="Indicadores principales">
     <div class="kpi">
@@ -113,24 +139,30 @@
       <span class="kpi-t">Cancelados</span>
       <span class="kpi-s">{{ kpis().tasaCancel.toFixed(1) }}% del total</span>
     </div>
-    <div class="kpi kpi-aviso">
-      <span class="kpi-n">{{ kpis().sinTicket }}</span>
-      <span class="kpi-t">Sin ticket</span>
-      <span class="kpi-s">requieren captura</span>
-    </div>
-    <div class="kpi kpi-aviso">
-      <span class="kpi-n">{{ kpis().sinInstalador }}</span>
-      <span class="kpi-t">Sin instalador</span>
-      <span class="kpi-s">pendientes de asignar</span>
-    </div>
-    <div class="kpi kpi-alerta">
-      <span class="kpi-n">{{ kpis().vencidos }}</span>
-      <span class="kpi-t">Vencidos</span>
-      <span class="kpi-s">fecha programada pasada</span>
-    </div>
   </section>
 
   <div class="rejilla">
+    <section class="panel c12 panel-aviso">
+      <h2>Folios sin ticket</h2>
+      <div class="tabla-caja">
+        <table class="tabla">
+          <thead>
+            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
+          </thead>
+          <tbody>
+            @for (r of sinTicketFilas(); track r.folio) {
+              <tr>
+                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
+                <td class="der">{{ r.total }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="vacio">Todos los folios tienen ticket.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- ============ Tendencia ============ -->
     <section class="panel c8">
       <h2>Folios creados {{ tendencia().semanal ? 'por semana' : 'por día' }}</h2>
@@ -155,7 +187,7 @@
     <section class="panel c4">
       <h2>Estatus de los folios</h2>
       <ng-container [ngTemplateOutlet]="donaTpl"
-        [ngTemplateOutletContext]="{ $implicit: estatusDona(), moneda: false, unidad: 'folios' }" />
+        [ngTemplateOutletContext]="{ $implicit: estatusDona(), moneda: false, unidad: 'folios', estados: true }" />
     </section>
 
     <!-- ============ Sucursales ============ -->
@@ -261,26 +293,6 @@
       </div>
     </section>
 
-    <section class="panel c6 panel-aviso">
-      <h2>Folios sin ticket</h2>
-      <div class="tabla-caja">
-        <table class="tabla">
-          <thead>
-            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
-          </thead>
-          <tbody>
-            @for (r of sinTicketFilas(); track r.folio) {
-              <tr>
-                <td>{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
-                <td class="der">{{ r.total }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="5" class="vacio">Todos los folios tienen ticket.</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 </main>
 <app-footer></app-footer>

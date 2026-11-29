@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { Delivery } from '../delivery/delivery';
 import { Formsaller } from '../formsaller/formsaller';
 import { statusTone } from '../../shared/ui/status';
+import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
 
 interface InstallationOrder{
   folio: string;
@@ -16,7 +17,7 @@ interface InstallationOrder{
 }
 
 @Component({
-  imports: [Navbar, Footer, CommonModule, ReactiveFormsModule],
+  imports: [FechaClaraPipe, Navbar, Footer, CommonModule, ReactiveFormsModule],
   selector: 'app-mainsaller',
   styleUrl: './mainsaller.css',
   templateUrl: './mainsaller.html',
