@@ -228,16 +228,22 @@
     </section>
 
     <!-- ============ Donas ============ -->
-    <section class="panel c6">
+    <section class="panel c4">
       <h2>Ventas por categoría</h2>
       <ng-container [ngTemplateOutlet]="donaTpl"
         [ngTemplateOutletContext]="{ $implicit: categoriaDona(), moneda: true, unidad: 'vendido' }" />
     </section>
 
-    <section class="panel c6">
+    <section class="panel c4">
       <h2>Ingresos por método de pago</h2>
       <ng-container [ngTemplateOutlet]="donaTpl"
         [ngTemplateOutletContext]="{ $implicit: metodoDona(), moneda: true, unidad: 'cobrado' }" />
+    </section>
+
+    <section class="panel c4">
+      <h2>Folios por medio de contacto</h2>
+      <ng-container [ngTemplateOutlet]="donaTpl"
+        [ngTemplateOutletContext]="{ $implicit: medioDona(), moneda: false, unidad: 'folios' }" />
     </section>
 
 

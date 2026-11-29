@@ -332,6 +332,10 @@ export class Metrics {
   readonly metodoDona = computed(() =>
     this.dona(this.contar(this.validas(), o => this.metMap().get(o.id_metodo)?.tipo ?? 'N/D', o => o.total_final)));
 
+  /** Folios por medio de contacto (WhatsApp, Facebook, Llamada). */
+  readonly medioDona = computed(() =>
+    this.dona(this.medios().map(m => ({ label: m.medio, valor: m.n }))));
+
   /* ---- Tendencia (diaria hasta 30 días, semanal después) ---- */
   readonly tendencia = computed(() => {
     const W = 640, H = 220, PX = 40, PY = 22;
