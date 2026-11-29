@@ -1,20 +1,22 @@
 <app-navbar></app-navbar>
 <div class="dashboard-container">
   
+  <!-- Saludo de Bienvenida -->
   <div class="dashboard-header">
     <div class="welcome-box">
-      <h1 class="welcome-title">Folios de {{ userName }}</h1>
-      <p class="welcome-subtitle">Emite un folio nuevo o abre uno que ya registraste.</p>
+      <span class="welcome-tag">Panel de Control</span>
+      <h1 class="welcome-title">Bienvenido ¡{{ userName }}!</h1>
+      <p class="welcome-subtitle">Aquí tienes el resumen operativo actual de las instalaciones.</p>
     </div>
   </div>
-  <nav class="top-action-tabs" aria-label="Emitir un folio nuevo">
-    <button type="button" class="tab-button orange-theme" (click)="goToFormSaller()">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
-      <span>Emitir folio de servicio</span>
-    </button>
-    <button type="button" class="tab-button blue-theme" (click)="goToDelivery()">
+  <nav class="top-action-tabs" aria-label="Crear un folio nuevo">
+    <button type="button" class="tab-button orange-theme" (click)="goToDelivery()">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-      <span>Emitir folio de entrega</span>
+      <span>Folio de Entrega</span>
+    </button>
+    <button type="button" class="tab-button blue-theme" (click)="goToFormSaller()">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+      <span>Folio de Instalación</span>
     </button>
   </nav>
 
@@ -22,7 +24,7 @@
   <div class="stats-cards-wrapper">
     <div class="stat-card">
       <div class="stat-content">
-        <span class="stat-label">Folios de servicio</span>
+        <span class="stat-label">Folios de Servicio</span>
         <h2 class="stat-number">{{ unassignedTicketsCount }}</h2>
       </div>
       <div class="stat-icon-wrapper orange-theme">
@@ -32,7 +34,7 @@
 
     <div class="stat-card">
       <div class="stat-content">
-        <span class="stat-label">Pendientes de asignar instalador</span>
+        <span class="stat-label">Folios Pendientes de Asignar</span>
         <h2 class="stat-number">{{ assignedTicketsCount }}</h2>
       </div>
       <div class="stat-icon-wrapper blue-theme">
@@ -44,8 +46,8 @@
   <!-- Tabla de Folios -->
   <div class="table-section-card">
     <div class="table-header-content">
-      <h2 class="table-section-title">Folios recientes</h2>
-      <span class="table-counter">{{ installationOrders.length }} folios activos</span>
+      <h3 class="table-section-title">Folios Recientes</h3>
+      <span class="table-counter">{{ installationOrders.length }} registros activos</span>
     </div>
 
     <div class="table-responsive">
@@ -53,7 +55,7 @@
         <thead>
           <tr>
             <th>Folio</th>
-            <th>Cliente</th>
+            <th>Nombre del Cliente</th>
             <th>Fecha</th>
             <th>Estado</th>
             <th class="text-center">Acciones</th>
@@ -74,7 +76,7 @@
               <!-- Botón que activa el modal pasando el objeto item -->
               <button type="button" class="action-btn edit-btn" (click)="onEditOrder(item)" [attr.aria-label]="'Editar folio ' + item.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                <span>Editar folio</span>
+                <span>Editar</span>
               </button>
               <button type="button" class="action-btn" (click)="onViewOrderDetails(item.folio)" [attr.aria-label]="'Ver detalles del folio ' + item.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -83,7 +85,7 @@
             </div></td>
           </tr>
           <tr *ngIf="!installationOrders.length">
-            <td colspan="5" class="no-data"><strong>Aún no emites ningún folio</strong>Usa “Emitir folio de servicio” o “Emitir folio de entrega” para registrar el primero.</td>
+            <td colspan="5" class="no-data">Todavía no hay folios registrados.</td>
           </tr>
         </tbody>
       </table>

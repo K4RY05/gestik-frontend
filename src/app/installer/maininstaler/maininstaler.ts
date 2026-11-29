@@ -119,7 +119,7 @@ export class Maininstaler implements OnInit {
       await esperarRespuesta();
       this.guardando.set(false);
       this.onCloseModal();
-      this.toast.exito('Ticket registrado', `El folio ${folio} quedó ligado al ticket ${ticket}.`);
+      this.toast.exito('Ticket guardado', `El folio ${folio} quedó ligado al ticket ${ticket}.`);
     }
   }
 
