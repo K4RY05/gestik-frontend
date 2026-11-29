@@ -1,9 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf'; // ajusta la ruta
+import { statusTone } from '../../shared/ui/status';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { esperarRespuesta } from '../../shared/ui/espera';
 
 interface InstallationOrder {
   folio: string;
@@ -24,6 +27,11 @@ export class Maininstaler implements OnInit {
   assignedTicketsCount: number = 1000;
 
   installationOrders: InstallationOrder[] = [];
+  readonly tono = statusTone;
+  private readonly toast = inject(ToastService);
+
+  /** true mientras se guarda el ticket: muestra "Guardando…" en el botón. */
+  readonly guardando = signal(false);
 
   isModalOpen: boolean = false;
   selectedOrder: InstallationOrder | null = null;
@@ -70,10 +78,22 @@ export class Maininstaler implements OnInit {
     this.selectedOrder = null;
   }
 
-  onSaveTicket(): void {
-    if (this.editForm.valid && this.selectedOrder) {
-      console.log(`Guardando ticket para el folio ${this.selectedOrder.folio}:`, this.editForm.value.ticketFolio);
+  /** El aviso de error aparece solo después de que el usuario tocó el campo. */
+  get ticketInvalido(): boolean {
+    const c = this.editForm.get('ticketFolio');
+    return !!c && c.invalid && c.touched;
+  }
+
+  async onSaveTicket(): Promise<void> {
+    if (this.editForm.valid && this.selectedOrder && !this.guardando()) {
+      const folio = this.selectedOrder.folio;
+      const ticket = this.editForm.value.ticketFolio;
+      this.guardando.set(true);
+      console.log(`Guardando ticket para el folio ${folio}:`, ticket);
+      await esperarRespuesta();
+      this.guardando.set(false);
       this.onCloseModal();
+      this.toast.exito('Ticket guardado', `El folio ${folio} quedó ligado al ticket ${ticket}.`);
     }
   }
 
