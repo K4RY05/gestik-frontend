@@ -105,7 +105,7 @@
   border-left-width: 8px;
   background: var(--g-green-soft);
   color: var(--g-green);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 14px 34px rgba(11, 31, 58, 0.28);
   pointer-events: auto;
   animation: g-toast-in 0.35s var(--g-ease) both;
 }
@@ -114,7 +114,7 @@
 .ui-toast[data-tipo="info"]  { --ico: var(--ico-info);  background: var(--g-blue-soft); color: var(--g-blue); }
 .ui-toast .ui-ico { width: 28px; height: 28px; margin-top: 1px; }
 .ui-toast__texto { display: flex; flex-direction: column; gap: 2px; }
-.ui-toast__titulo { font-size: var(--g-fs-lg); font-weight: 800; line-height: 1.25; }
+.ui-toast__titulo { font-family: var(--g-font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.15; }
 .ui-toast__detalle { font-size: var(--g-fs-sm); color: var(--g-ink-2); }
 
 @media (max-width: 600px) {

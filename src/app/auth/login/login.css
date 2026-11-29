@@ -5,7 +5,7 @@
   align-items: center;
   min-height: 100vh;
   background-color: #FFFFFF;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--g-font);
   padding-right: 10vw;
 
   background-image: url('/login.png'); 
@@ -16,8 +16,7 @@
 
 /* Tarjeta del Login */
 .login-card {
-  --g-focus-ring: #fcd34d;
-  animation: g-pop 0.35s var(--g-ease) both;
+  --g-focus-ring: #ffffff;
   background-color: #023373; 
   color: #FFFFFF;
   width: 480px;
@@ -38,7 +37,8 @@
 
 /* Títulos */
 .login-title {
-  font-size: 36px;
+  font-family: var(--g-font-display);
+  font-size: 44px;
   font-weight: 700;
   margin-bottom: 12px;
   line-height: 1.2;
@@ -96,9 +96,9 @@
 /* Campo activo: borde amarillo grueso y fondo más claro */
 .form-input:focus {
   outline: none;
-  border-color: #fcd34d;
+  border-color: #ffffff;
   background-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 0 0 4px rgba(252, 211, 77, 0.35);
+  box-shadow: 0 0 0 5px rgba(147, 197, 253, 0.55) !important;
 }
 .is-invalid .form-input { border-color: #fca5a5; background-color: rgba(252, 165, 165, 0.12); }
 .form-msg {
@@ -172,7 +172,7 @@
   align-items: center;
   justify-content: center;
   min-height: 64px;
-  box-shadow: 0 3px 0 #9a3412, 0 8px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 5px 0 #6c2208;
   background-color: #c2410c; 
   color: #FFFFFF;
   border: none;
@@ -192,7 +192,7 @@
 }
 .submit-button:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 0 0 #9a3412, 0 2px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 0 #6c2208;
 }
 
 .submit-button:disabled {

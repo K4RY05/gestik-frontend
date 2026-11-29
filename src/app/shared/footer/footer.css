@@ -1,9 +1,9 @@
 .footer-container {
-  --g-focus-ring: #fcd34d;
+  --g-focus-ring: #ffffff;
   background-color: #023373;
   color: #ffffff;
   padding: 1.5rem 2rem;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--g-font);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   margin-top: auto; /* Empuja el footer al fondo de la pantalla si sobra espacio */
 }
