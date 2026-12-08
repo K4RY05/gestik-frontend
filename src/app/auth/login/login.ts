@@ -1,8 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { RouterModule } from '@angular/router';
-import { esperarRespuesta } from '../../shared/ui/espera';
+import { Router, RouterModule } from '@angular/router';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { Sesion, mensajeError } from '../sesion';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, RouterModule],
@@ -15,6 +16,9 @@ export class Login {
   hidePassword = true;
   /** true mientras se envían los datos: el botón muestra "Entrando…". */
   readonly enviando = signal(false);
+  private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   constructor(private fb: FormBuilder) {
     this.loginForm = this.fb.group({
@@ -37,16 +41,21 @@ export class Login {
     if (this.enviando()) return;
     if (this.loginForm.valid) {
       this.enviando.set(true);
-      console.log('Formulario enviado:', this.loginForm.value);
-      // Aquí iría la llamada a tu servicio de autenticación
-      await esperarRespuesta();
-      this.enviando.set(false);
+      const { username, password } = this.loginForm.value;
+      try {
+        const ruta = await this.sesion.entrar(username.trim(), password);
+        if (ruta) await this.router.navigateByUrl(ruta);
+        else this.toast.error('Sin acceso', 'Tu rol no tiene una pantalla asignada.');
+      } catch (error) {
+        this.toast.error('No pudimos entrar', mensajeError(error));
+      } finally {
+        this.enviando.set(false);
+      }
     } else {
       // Marca los campos para que aparezcan los mensajes y lleva el cursor al primero vacío
       this.loginForm.markAllAsTouched();
       const primero = this.loginForm.get('username')?.invalid ? 'username' : 'password';
       document.getElementById(primero)?.focus();
-      console.log('Formulario inválido');
     }
   }
 }
