@@ -1,8 +1,3 @@
-/**
- * Tono visual de un estado de ticket/registro.
- * Se usa con la clase global `.ui-status` y `[attr.data-tone]`:
- * cada tono tiene color suave + icono, y siempre se muestra el texto del estado.
- */
 export type StatusTone = 'pendiente' | 'proceso' | 'completado' | 'cancelado' | 'activo' | 'inactivo' | 'neutral';
 
 const quitarAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');

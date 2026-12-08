@@ -1,9 +1,5 @@
 import { AbstractControl } from '@angular/forms';
 
-/**
- * Mensajes de validación en lenguaje cotidiano.
- * Dicen qué hacer (no qué está "mal") y dan un ejemplo cuando ayuda.
- */
 const PIDE: Record<string, string> = {
   // Cliente
   nombre: 'Escribe el nombre del cliente.',

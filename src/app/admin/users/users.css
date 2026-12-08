@@ -5,9 +5,8 @@
   border-radius: 6px;
   background: var(--g-gray-soft);
   color: var(--g-ink-2);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: var(--g-fs-sm);
-  font-weight: 600;
+  font-weight: 700;
 }
 .role-badge {
   display: inline-block;
