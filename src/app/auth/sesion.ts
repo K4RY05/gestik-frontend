@@ -11,7 +11,6 @@ export interface UsuarioSesion {
   nombreRol: string;
 }
 
-/** Pantalla de inicio de cada rol, con los nombres tal como están en la BD. */
 const INICIO: Record<string, string> = {
   Administrador: '/admin/main',
   Vendedor: '/seller/main',
@@ -33,10 +32,8 @@ function leer(): Guardada | null {
   }
 }
 
-/** Mensaje en español para un error de la API. */
 export function mensajeError(error: unknown): string {
   const e = error as HttpErrorResponse;
-  // Sin respuesta o sin llegar al backend: Render tarda 1 o 2 minutos en despertar
   if ([0, 502, 503, 504].includes(e.status)) {
     return 'El servidor está arrancando. Espera un minuto y vuelve a intentar.';
   }
@@ -47,7 +44,6 @@ export function mensajeError(error: unknown): string {
 export class Sesion {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  // shortcut: HTTP Basic obliga a guardar la credencial; cambiar si el backend emite tokens
   private readonly actual = signal<Guardada | null>(leer());
 
   usuario(): UsuarioSesion | null {
@@ -62,9 +58,7 @@ export class Sesion {
     return INICIO[this.usuario()?.nombreRol ?? ''] ?? null;
   }
 
-  /** Valida las credenciales. Devuelve la pantalla de inicio, o null si el rol no tiene ninguna. */
   async entrar(nombre: string, password: string): Promise<string | null> {
-    // En UTF-8 para que los acentos de la contraseña lleguen bien
     const bytes = new TextEncoder().encode(`${nombre}:${password}`);
     const cabecera = `Basic ${btoa(String.fromCharCode(...bytes))}`;
     const usuario = await firstValueFrom(
@@ -85,12 +79,10 @@ export class Sesion {
   }
 }
 
-/** Agrega la credencial a las peticiones a la API y atiende sus errores. */
 export const interceptorSesion: HttpInterceptorFn = (peticion, siguiente) => {
   const sesion = inject(Sesion);
   const toast = inject(ToastService);
   const cabecera = sesion.cabecera();
-  // Solo rutas propias: la credencial nunca sale a otro dominio. El login trae la suya y atiende sus errores.
   if (!cabecera || !peticion.url.startsWith('/api/') || peticion.headers.has('Authorization')) {
     return siguiente(peticion);
   }
@@ -107,7 +99,6 @@ export const interceptorSesion: HttpInterceptorFn = (peticion, siguiente) => {
   );
 };
 
-/** Exige sesión y un rol de `data.roles`. La autorización real la aplica el backend. */
 export const guardSesion: CanActivateFn = ruta => {
   const sesion = inject(Sesion);
   const router = inject(Router);
