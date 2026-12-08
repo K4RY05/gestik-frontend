@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { Delivery } from '../delivery/delivery';
 import { Formsaller } from '../formsaller/formsaller';
 import { statusTone } from '../../shared/ui/status';
+import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
 
 interface InstallationOrder{
   folio: string;
@@ -16,7 +17,7 @@ interface InstallationOrder{
 }
 
 @Component({
-  imports: [Navbar, Footer, CommonModule, ReactiveFormsModule],
+  imports: [FechaClaraPipe, Navbar, Footer, CommonModule, ReactiveFormsModule],
   selector: 'app-mainsaller',
   styleUrl: './mainsaller.css',
   templateUrl: './mainsaller.html',
@@ -28,6 +29,31 @@ export class Mainsaller {
   
   installationOrders: InstallationOrder[] = [];
   readonly tono = statusTone;
+
+  // Paginación de la tabla: 10 folios por página
+  readonly pageSize = 10;
+  currentPage = 1;
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.installationOrders.length / this.pageSize));
+  }
+
+  get paginatedOrders(): InstallationOrder[] {
+    const inicio = (this.currentPage - 1) * this.pageSize;
+    return this.installationOrders.slice(inicio, inicio + this.pageSize);
+  }
+
+  get rangoInicio(): number {
+    return this.installationOrders.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
+  }
+
+  get rangoFin(): number {
+    return Math.min(this.currentPage * this.pageSize, this.installationOrders.length);
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) this.currentPage = page;
+  }
 
   selectedOrder: InstallationOrder | null = null;
   editForm: FormGroup;

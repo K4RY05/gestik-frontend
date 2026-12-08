@@ -3,11 +3,17 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
+import { fechaClara } from '../../shared/ui/fecha-clara';
+import { statusTone } from '../../shared/ui/status';
 
 /* =========================================================
  *  Tipos que reflejan las tablas de Proyecto.sql
  * ========================================================= */
 type Estatus = 'pendiente' | 'completada' | 'cancelada';
+/** Mismas opciones que "Medio de venta" en el Formato de entrega. */
+type MedioContacto = 'WhatsApp' | 'Facebook' | 'Llamada';
+type TipoFolio = 'servicio' | 'entrega';
+export const MEDIOS_CONTACTO: MedioContacto[] = ['WhatsApp', 'Facebook', 'Llamada'];
 
 interface Empleado { id_empleado: number; nombre: string; sucursal: string; rol: 'Vendedor' | 'Instalador'; }
 interface Cliente { id_cliente: number; nombre: string; }
@@ -27,6 +33,8 @@ interface Orden {
   id_cliente: number;
   id_metodo: number;
   id_empleado: number;         // vendedor que levantó el folio
+  medio_contacto: MedioContacto; // cómo llegó el cliente
+  tipo_folio: TipoFolio;         // servicio (instalación) o entrega
 }
 interface Detalle { id_orden: number; id_producto: number; cantidad: number; precio_unitario: number; }
 interface Asignacion { id_empleado: number; id_orden: number; }   // instalador asignado
@@ -139,6 +147,9 @@ function crearDatos(): DatosDashboard {
       id_cliente: cliente.id_cliente,
       id_metodo: pick(metodos).id_metodo,
       id_empleado: pick(vend).id_empleado,
+      // Reparto fijo por folio para no alterar el resto de los datos de ejemplo
+      medio_contacto: (['WhatsApp', 'WhatsApp', 'Facebook', 'Llamada', 'WhatsApp', 'Facebook', 'Llamada'] as MedioContacto[])[(i * 3) % 7],
+      tipo_folio: i % 5 === 1 || i % 5 === 3 ? 'entrega' : 'servicio',
     });
     if (estatus !== 'cancelada' && rnd() > 0.1) {
       const primero = pick(inst);
@@ -189,13 +200,15 @@ export class Metrics {
     this.periodo() === 0 ? 'todo el historial' : `los últimos ${this.periodo()} días`);
 
   /* ---- Constantes de gráficas ---- */
-  readonly paleta = ['#023373', '#f97316', '#3b82f6', '#64748b', '#22c55e', '#dc2626'];
+  readonly paleta = ['#023373', '#f97316', '#4f7cac', '#94a3b8', '#fdba74', '#1e3a5f'];
+  readonly tono = statusTone;
   readonly RADIO = 70;
   readonly CIRC = 2 * Math.PI * this.RADIO;
   private readonly estatusInfo: Record<Estatus, { texto: string; color: string }> = {
-    completada: { texto: 'Completada', color: '#22c55e' },
-    pendiente: { texto: 'Pendiente', color: '#f97316' },
-    cancelada: { texto: 'Cancelada', color: '#dc2626' },
+    // Mismos tonos que las etiquetas de estado (.ui-status): verde, ámbar y rojo
+    completada: { texto: 'Completada', color: '#15803d' },
+    pendiente: { texto: 'Pendiente', color: '#b45309' },
+    cancelada: { texto: 'Cancelada', color: '#b91c1c' },
   };
 
   /* ---- Mapas de búsqueda ---- */
@@ -235,7 +248,17 @@ export class Metrics {
     const conInst = new Set(this.datos().asignaciones.map(a => a.id_orden));
     return this.activas().filter(o => !conInst.has(o.id_orden));
   });
-  readonly vencidos = computed(() => this.activas().filter(o => o.fecha_programada < HOY));
+
+  /** Folios por medio de contacto, del más usado al menos usado. */
+  readonly medios = computed(() => {
+    const os = this.ordenes();
+    return MEDIOS_CONTACTO
+      .map(medio => {
+        const n = os.filter(o => o.medio_contacto === medio).length;
+        return { medio, n, pct: os.length ? Math.round((n / os.length) * 100) : 0 };
+      })
+      .sort((a, b) => b.n - a.n);
+  });
 
   /* ---- KPIs ---- */
   readonly kpis = computed(() => {
@@ -250,7 +273,6 @@ export class Metrics {
       tasaCancel: os.length ? (cancel / os.length) * 100 : 0,
       sinTicket: this.sinTicket().length,
       sinInstalador: this.sinInstalador().length,
-      vencidos: this.vencidos().length,
       completados: os.filter(o => o.estatus_orden === 'completada').length,
       clientes: new Set(os.map(o => o.id_cliente)).size,
       unidades: this.detallesV().reduce((s, d) => s + d.cantidad, 0),
@@ -313,6 +335,10 @@ export class Metrics {
   readonly metodoDona = computed(() =>
     this.dona(this.contar(this.validas(), o => this.metMap().get(o.id_metodo)?.tipo ?? 'N/D', o => o.total_final)));
 
+  /** Folios por medio de contacto (WhatsApp, Facebook, Llamada). */
+  readonly medioDona = computed(() =>
+    this.dona(this.medios().map(m => ({ label: m.medio, valor: m.n }))));
+
   /* ---- Tendencia (diaria hasta 30 días, semanal después) ---- */
   readonly tendencia = computed(() => {
     const W = 640, H = 220, PX = 40, PY = 22;
@@ -322,32 +348,35 @@ export class Metrics {
     const minFecha = os.length ? os.reduce((m, o) => (o.fecha_creacion < m ? o.fecha_creacion : m), HOY) : HOY;
     const inicio = dias ? sumarDias(HOY, -(dias - 1)) : minFecha;
 
-    const conteo = new Map<string, number>();
+    // Servicios y entregas por día o por semana: se comparan en la misma escala
+    const conteo = { servicio: new Map<string, number>(), entrega: new Map<string, number>() };
     for (const o of os) {
       const k = semanal ? lunesDe(o.fecha_creacion) : o.fecha_creacion;
-      conteo.set(k, (conteo.get(k) ?? 0) + 1);
+      const m = conteo[o.tipo_folio];
+      m.set(k, (m.get(k) ?? 0) + 1);
     }
     const claves: string[] = [];
     for (let c = semanal ? lunesDe(inicio) : inicio; c <= HOY; c = sumarDias(c, semanal ? 7 : 1)) claves.push(c);
 
-    const valores = claves.map(k => conteo.get(k) ?? 0);
-    const max = Math.max(1, ...valores);
+    const vs = claves.map(k => conteo.servicio.get(k) ?? 0);
+    const ve = claves.map(k => conteo.entrega.get(k) ?? 0);
+    const max = Math.max(1, ...vs, ...ve);
     const n = claves.length;
-    const puntos = claves.map((k, i) => ({
-      x: n === 1 ? W / 2 : PX + (i * (W - PX * 2)) / (n - 1),
-      y: H - PY - (valores[i] / max) * (H - PY * 2),
-      valor: valores[i],
-      label: `${k.slice(8, 10)}/${k.slice(5, 7)}`,
-    }));
-    const linea = puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const base = H - PY;
-    const area = puntos.length
-      ? `${linea} L${puntos[n - 1].x.toFixed(1)},${base} L${puntos[0].x.toFixed(1)},${base} Z` : '';
+    const x = (i: number) => (n === 1 ? W / 2 : PX + (i * (W - PX * 2)) / (n - 1));
+    const y = (v: number) => H - PY - (v / max) * (H - PY * 2);
+    const serie = (vals: number[], nombre: string) => {
+      const puntos = vals.map((v, i) => ({ x: x(i), y: y(v), valor: v, label: `${fechaClara(claves[i], false)}: ${v} ${nombre}` }));
+      return { puntos, linea: puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') };
+    };
     const grid = [0, 0.5, 1].map(f => ({ y: H - PY - f * (H - PY * 2), label: Math.round(max * f) }));
     const paso = Math.max(1, Math.ceil(n / 7));
     return {
-      W, H, PX, linea, area, grid, puntos, semanal,
-      etiquetas: puntos.filter((_, i) => i % paso === 0 || i === n - 1),
+      W, H, PX, grid, semanal,
+      servicios: serie(vs, 'servicios'),
+      entregas: serie(ve, 'entregas'),
+      totServicios: vs.reduce((a, b) => a + b, 0),
+      totEntregas: ve.reduce((a, b) => a + b, 0),
+      etiquetas: claves.map((k, i) => ({ x: x(i), label: fechaClara(k, false) })).filter((_, i) => i % paso === 0 || i === n - 1),
     };
   });
 
@@ -363,7 +392,7 @@ export class Metrics {
   }
 
   private fecha(iso: string) {
-    return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    return fechaClara(iso);
   }
 
   private filas(os: Orden[]) {
