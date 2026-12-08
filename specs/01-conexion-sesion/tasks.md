@@ -13,11 +13,11 @@ Rama: `spec/01-conexion-sesion`, desde `master`.
 ## Resultado de la verificación
 | CA | Resultado | Evidencia |
 |---|---|---|
-| CA-01-01, 04, 05, 06 | Pendiente | Requieren las credenciales del equipo en el navegador |
-| CA-01-02 | Parcial | Por el proxy, credenciales falsas → 401 «Credenciales ausentes o inválidas». Falta ver el aviso en pantalla |
+| CA-01-01, 04, 05, 06 | OK | Probado por el equipo en el navegador con un usuario de cada rol (2026-12-08) |
+| CA-01-02 | OK | Proxy → 401; el equipo confirmó el aviso en pantalla |
 | CA-01-03 | OK (prueba) | `sesion.spec.ts`: sin sesión el guard redirige a `/login` |
 | CA-01-07 | OK (prueba) | `login.spec.ts`: un segundo envío se ignora |
-| CA-01-08 | Pendiente | Falta publicar en Netlify |
+| CA-01-08 | Pendiente | Se comprueba al publicar en Netlify, después del merge |
 | CA-01-09 | OK (prueba) | Un 504 muestra «El servidor está arrancando» |
 
 `pnpm build` termina con avisos de presupuesto CSS y CommonJS; 20 pruebas pasan. Con Render dormido, la primera petición tardó 144 s.
