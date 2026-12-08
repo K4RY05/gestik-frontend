@@ -1,5 +1,5 @@
 # Spec 01 — Conexión y sesión
-**Estado:** Aprobada · **Depende de:** API desplegada (specs 02 y 11 del backend)
+**Estado:** Implementada · **Depende de:** API desplegada (specs 02 y 11 del backend)
 
 ## Objetivo
 Que la app hable con la API y que solo entre el personal con usuario activo, cada quien a las pantallas de su rol.
