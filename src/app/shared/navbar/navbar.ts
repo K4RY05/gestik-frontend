@@ -1,5 +1,6 @@
-import { Component,Input, Output, EventEmitter, HostListener } from '@angular/core';
+import { Component, Input, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Sesion } from '../../auth/sesion';
 @Component({
   imports: [CommonModule],
   selector: 'app-navbar',
@@ -8,8 +9,11 @@ import { CommonModule } from '@angular/common';
 })
 export class Navbar {
  @Input() sucursal: string = 'Sucursal';
-  @Input() usuario: string = 'Usuario';
-  @Output() onLogout = new EventEmitter<void>();
+  private readonly sesion = inject(Sesion);
+
+  get usuario(): string {
+    return this.sesion.usuario()?.nombreUsuario ?? 'Usuario';
+  }
 
   isDropdownOpen: boolean = false;
 
@@ -20,7 +24,7 @@ export class Navbar {
 
   logout() {
     this.isDropdownOpen = false;
-    this.onLogout.emit();
+    this.sesion.cerrar();
   }
 
   // Cierra el menú desplegable si se hace clic fuera del componente
