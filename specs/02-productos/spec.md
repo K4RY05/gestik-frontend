@@ -1,5 +1,5 @@
 # Spec 02 ⚡ — Productos y categorías
-**Estado:** En implementación · **Modo:** rápido (spec, plan y tareas en este archivo, una sola aprobación) · **Depende de:** spec 01 y spec 05 del backend
+**Estado:** Verificada · **Modo:** rápido (spec, plan y tareas en este archivo, una sola aprobación) · **Depende de:** spec 01 y spec 05 del backend
 
 # 1. Spec
 
@@ -64,8 +64,15 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 # 3. Tareas
 - [x] T01 Cargar productos y categorías, con carga y error; quitar estatus (RF-02-01, 05, 06) → `feat(productos): listar desde la API [spec-02]`
 - [x] T02 Alta, edición y baja (RF-02-02…04; RN-02-01, 02) → `feat(productos): crear, editar y eliminar contra la API [spec-02]`
-- [ ] T03 Verificar CA-02-01…07 en el navegador y registrar el resultado
+- [x] T03 Verificar CA-02-01…07 en el navegador y registrar el resultado
 
 ## Resultado de la verificación
 | CA | Resultado | Evidencia |
 |---|---|---|
+| CA-02-01 | OK | Navegador como administrador (2026-12-09): 17 productos y 6 categorías, con categoría y precio |
+| CA-02-02 | OK | Alta de `ZZ-prueba-front` → POST 201; tras recargar hay 18 |
+| CA-02-03 | OK | PUT 200; tras recargar: `ZZ-prueba-front-editado`, Soportes Movibles, $250.50 |
+| CA-02-04 | OK | Renombrar a `NB-X200` → 409; aviso «La operación viola una restricción de la base de datos» y formulario abierto |
+| CA-02-05 | OK | DELETE 204; tras recargar hay 17 y no aparece |
+| CA-02-06 | OK | Con precio 0 y 1.234 «Guardar» queda deshabilitado |
+| CA-02-07 | OK | Con la petición forzada a fallar: «No pudimos cargar los productos» y «Reintentar» recupera los 17 |
