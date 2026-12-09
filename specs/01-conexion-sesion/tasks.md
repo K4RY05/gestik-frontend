@@ -8,7 +8,7 @@ Rama: `spec/01-conexion-sesion`, desde `master`.
 - [x] T04 Login real (RF-01-02, 04; CA-01-07, 09) → `feat(login): iniciar sesión contra la API [spec-01]`
 - [x] T05 Navbar (RF-01-06) → `feat(navbar): usuario real y cierre de sesión [spec-01]`
 - [x] T06 `netlify.toml` (RF-01-08) → `chore(deploy): configuración de Netlify [spec-01]`
-- [ ] T07 Verificar CA-01-01…09 y registrar el resultado
+- [x] T07 Verificar CA-01-01…09 y registrar el resultado
 
 ## Resultado de la verificación
 | CA | Resultado | Evidencia |
@@ -17,7 +17,7 @@ Rama: `spec/01-conexion-sesion`, desde `master`.
 | CA-01-02 | OK | Proxy → 401; el equipo confirmó el aviso en pantalla |
 | CA-01-03 | OK (prueba) | `sesion.spec.ts`: sin sesión el guard redirige a `/login` |
 | CA-01-07 | OK (prueba) | `login.spec.ts`: un segundo envío se ignora |
-| CA-01-08 | Pendiente | Se comprueba al publicar en Netlify, después del merge |
+| CA-01-08 | OK | https://gestik.netlify.app: despliegue automático desde el repositorio; `/login` carga directo y `/api` llega al backend (2026-12-09) |
 | CA-01-09 | OK (prueba) | Un 504 muestra «El servidor está arrancando» |
 
 `pnpm build` termina con avisos de presupuesto CSS y CommonJS; 20 pruebas pasan. Con Render dormido, la primera petición tardó 144 s.
