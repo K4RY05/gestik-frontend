@@ -108,17 +108,4 @@ describe('Products', () => {
     await desactivar;
     expect(component.countActivos).toBe(0);
   });
-
-  it('elimina el producto y vuelve a pedir la lista', async () => {
-    await responder();
-    component.openDeleteModal(producto);
-    const borrado = component.confirmDelete();
-    const baja = http.expectOne(`${API}/productos/1`);
-    expect(baja.request.method).toBe('DELETE');
-    baja.flush(null, { status: 204, statusText: 'No Content' });
-    await Promise.resolve();
-    await responder([]);
-    await borrado;
-    expect(component.productos()).toHaveLength(0);
-  });
 });

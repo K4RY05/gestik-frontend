@@ -36,14 +36,9 @@ export class Products {
   // Estados de Modales
   isModalOpen: boolean = false;
   isEditing: boolean = false;
-  isDeleteModalOpen: boolean = false;
-
-  // Producto a eliminar
-  productToDelete: Producto | null = null;
 
   // Retroalimentación visual
   readonly guardando = signal(false);
-  readonly eliminando = signal(false);
   readonly cambiandoEstado = signal(false);
   readonly tono = statusTone;
   private readonly toast = inject(ToastService);
@@ -156,33 +151,6 @@ export class Products {
       editando ? 'Cambios guardados' : 'Producto registrado',
       editando ? `Se actualizó "${nombre}".` : `"${nombre}" ya aparece en el catálogo.`
     );
-    await this.cargar();
-  }
-
-  // --- Modal de Eliminación ---
-  openDeleteModal(producto: Producto): void {
-    this.productToDelete = producto;
-    this.isDeleteModalOpen = true;
-  }
-
-  closeDeleteModal(): void {
-    this.productToDelete = null;
-    this.isDeleteModalOpen = false;
-  }
-
-  async confirmDelete(): Promise<void> {
-    const producto = this.productToDelete;
-    if (!producto || this.eliminando()) return;
-    this.eliminando.set(true);
-    try {
-      await firstValueFrom(this.http.delete(`${API}/productos/${producto.idProducto}`));
-    } catch {
-      return;
-    } finally {
-      this.eliminando.set(false);
-    }
-    this.closeDeleteModal();
-    this.toast.exito('Producto eliminado', `"${producto.nombre}" se quitó del catálogo.`);
     await this.cargar();
   }
 

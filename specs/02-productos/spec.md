@@ -7,15 +7,15 @@
 Que el catálogo de productos del administrador lea y escriba en la API. Hoy muestra datos fijos y lo que se guarda se pierde al recargar.
 
 ## Historias de usuario
-- Como administrador quiero dar de alta, corregir y eliminar productos, para que el catálogo esté al día.
+- Como administrador quiero dar de alta, corregir, desactivar y reactivar productos, para que el catálogo esté al día.
 
 ## Requisitos funcionales
 - RF-02-01: La pantalla DEBE cargar productos y categorías de la API al abrirse, e indicar que está cargando.
 - RF-02-02: El administrador DEBE poder crear y editar un producto (nombre, categoría, precio).
-- RF-02-03: "Eliminar" DEBE pedir confirmación y dar de baja el producto.
+- RF-02-03: No hay botón "Eliminar": en la API es la misma baja lógica que "Desactivar".
 - RF-02-04: Después de guardar o eliminar, el listado DEBE volver a pedirse a la API.
 - RF-02-05: Se conservan la búsqueda, el filtro por categoría y la paginación, sobre la lista ya cargada.
-- RF-02-06: La tabla DEBE mostrar activos e inactivos con su estatus, filtro por estado y botón "Activar/Desactivar" (spec 13 del backend). Un inactivo no se puede editar ni eliminar.
+- RF-02-06: La tabla DEBE mostrar activos e inactivos con su estatus, filtro por estado y botón "Activar/Desactivar" (spec 13 del backend). Un inactivo no se puede editar.
 
 ## Reglas de negocio
 - RN-02-01: Nombre obligatorio, máximo 100 caracteres. Precio mayor que 0, con máximo 2 decimales.
@@ -39,7 +39,7 @@ Rutas bajo `/api/v1/gestik`.
 - CA-02-02: Un producto nuevo sigue en la lista al recargar la página.
 - CA-02-03: Editar nombre, precio y categoría se refleja al recargar.
 - CA-02-04: Un nombre repetido muestra el mensaje del servidor y no cierra el formulario.
-- CA-02-05: Eliminar quita el producto y no reaparece al recargar.
+- CA-02-05: Sustituido por CA-02-08 al quitar "Eliminar".
 - CA-02-06: Un precio 0 o con 3 decimales no se envía.
 - CA-02-07: Si la carga falla, la pantalla lo dice y permite reintentar (no muestra "no hay productos").
 
@@ -79,7 +79,7 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 | CA-02-02 | OK | Alta de `ZZ-prueba-front` → POST 201; tras recargar hay 18 |
 | CA-02-03 | OK | PUT 200; tras recargar: `ZZ-prueba-front-editado`, Soportes Movibles, $250.50 |
 | CA-02-04 | OK | Renombrar a `NB-X200` → 409; aviso «Ya existe un registro con esos datos, quizá uno que se eliminó antes. Usa un nombre diferente.» y formulario abierto |
-| CA-02-05 | OK | DELETE 204; tras recargar hay 17 y no aparece |
+| CA-02-05 | No aplica | Se quitó el botón «Eliminar» (2026-12-09); ver CA-02-08 |
 | CA-02-06 | OK | Con precio 0 y 1.234 «Guardar» queda deshabilitado |
 | CA-02-07 | OK | Con la petición forzada a fallar: «No pudimos cargar los productos» y «Reintentar» recupera los 17 |
 | CA-02-08 | OK | Producto #101 (2026-12-09): «Activar» → Activo (18 activos) y «Desactivar» → Inactivo (17), ambos tras recargar |
