@@ -63,7 +63,7 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 
 # 3. Tareas
 - [x] T01 Cargar productos y categorías, con carga y error; quitar estatus (RF-02-01, 05, 06) → `feat(productos): listar desde la API [spec-02]`
-- [ ] T02 Alta, edición y baja (RF-02-02…04; RN-02-01, 02) → `feat(productos): crear, editar y eliminar contra la API [spec-02]`
+- [x] T02 Alta, edición y baja (RF-02-02…04; RN-02-01, 02) → `feat(productos): crear, editar y eliminar contra la API [spec-02]`
 - [ ] T03 Verificar CA-02-01…07 en el navegador y registrar el resultado
 
 ## Resultado de la verificación

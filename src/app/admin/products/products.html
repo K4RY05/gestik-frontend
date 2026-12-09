@@ -287,17 +287,17 @@
               required 
               #campoPrecio="ngModel"
             />
-            @if (campoPrecio.touched && !(currentProducto.precio > 0)) {
-              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>Escribe un precio mayor a cero, por ejemplo 150.00</small>
+            @if (campoPrecio.touched && !precioValido) {
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>Escribe un precio mayor a cero, con máximo 2 decimales. Por ejemplo 150.00</small>
             }
           </div>
 
           <div class="modal-actions">
-            @if (!currentProducto.nombre.trim() || currentProducto.precio <= 0) {
+            @if (!datosValidos) {
               <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Para guardar, llena los campos marcados con *</small>
             }
             <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="guardando()">Cancelar</button>
-            <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="guardando() || !currentProducto.nombre.trim() || currentProducto.precio <= 0">
+            <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="guardando() || !datosValidos">
               {{ guardando() ? (isEditing ? 'Actualizando…' : 'Guardando…') : (isEditing ? 'Actualizar' : 'Guardar') }}
             </button>
           </div>

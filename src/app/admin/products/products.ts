@@ -7,7 +7,6 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../../shared/ui/toast/toast.service';
-import { esperarRespuesta } from '../../shared/ui/espera';
 
 export interface CategoriaProducto {
   idCategoria: number;
@@ -107,23 +106,36 @@ export class Products {
     this.currentProducto = this.getEmptyProducto();
   }
 
+  // RN-02-01
+  get datosValidos(): boolean {
+    const { nombre, precio, idCategoria } = this.currentProducto;
+    return !!nombre.trim() && this.precioValido && !!idCategoria;
+  }
+
+  get precioValido(): boolean {
+    const precio = this.currentProducto.precio;
+    return precio > 0 && Number(precio.toFixed(2)) === precio;
+  }
+
   async saveProduct(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.guardando() || !this.datosValidos) return;
 
-    if (this.guardando() || !this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.idCategoria) {
-      return;
-    }
+    const editando = this.isEditing;
+    const { idProducto, precio, idCategoria } = this.currentProducto;
+    const nombre = this.currentProducto.nombre.trim();
+    const datos = { nombre, precio, idCategoria };
 
     this.guardando.set(true);
-    await esperarRespuesta();
-    this.guardando.set(false);
-    const editando = this.isEditing;
-    const nombre = this.currentProducto.nombre.trim();
-
-    const producto = { ...this.currentProducto, nombre };
-    this.productos.update(lista => editando
-      ? lista.map(p => p.idProducto === producto.idProducto ? producto : p)
-      : [producto, ...lista]);
+    try {
+      await firstValueFrom(editando
+        ? this.http.put(`${API}/productos/${idProducto}`, datos)
+        : this.http.post(`${API}/productos`, datos));
+    } catch {
+      return; // el interceptor ya avisó; el formulario queda abierto
+    } finally {
+      this.guardando.set(false);
+    }
 
     this.closeModal();
     this.resetPagination();
@@ -131,6 +143,7 @@ export class Products {
       editando ? 'Cambios guardados' : 'Producto registrado',
       editando ? `Se actualizó "${nombre}".` : `"${nombre}" ya aparece en el catálogo.`
     );
+    await this.cargar();
   }
 
   // --- Modal de Eliminación ---
@@ -145,22 +158,19 @@ export class Products {
   }
 
   async confirmDelete(): Promise<void> {
-    if (this.eliminando()) return;
-    const nombre = this.productToDelete?.nombre;
+    const producto = this.productToDelete;
+    if (!producto || this.eliminando()) return;
     this.eliminando.set(true);
-    await esperarRespuesta();
-    this.eliminando.set(false);
-    if (this.productToDelete) {
-      const id = this.productToDelete.idProducto;
-      this.productos.update(lista => lista.filter(p => p.idProducto !== id));
+    try {
+      await firstValueFrom(this.http.delete(`${API}/productos/${producto.idProducto}`));
+    } catch {
+      return;
+    } finally {
+      this.eliminando.set(false);
     }
     this.closeDeleteModal();
-    
-    // Si la página quedó vacía al borrar, regresar una página
-    if (this.currentPage > this.totalPages) {
-      this.currentPage = Math.max(1, this.totalPages);
-    }
-    if (nombre) this.toast.exito('Producto eliminado', `"${nombre}" se quitó del catálogo.`);
+    this.toast.exito('Producto eliminado', `"${producto.nombre}" se quitó del catálogo.`);
+    await this.cargar();
   }
 
   // --- Filtros y Búsqueda ---

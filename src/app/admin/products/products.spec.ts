@@ -44,4 +44,55 @@ describe('Products', () => {
     await responder();
     expect(component.errorCarga()).toBe(false);
   });
+
+  const enviar = () => component.saveProduct(new Event('submit'));
+
+  it('crea el producto y vuelve a pedir la lista', async () => {
+    await responder([]);
+    component.openCreateModal();
+    Object.assign(component.currentProducto, { nombre: '  MK-1 ', precio: 100 });
+    const guardado = enviar();
+    const alta = http.expectOne(`${API}/productos`);
+    expect(alta.request.method).toBe('POST');
+    expect(alta.request.body).toEqual({ nombre: 'MK-1', precio: 100, idCategoria: 2 });
+    alta.flush({}, { status: 201, statusText: 'Created' });
+    await Promise.resolve();
+    await responder();
+    await guardado;
+    expect(component.isModalOpen).toBe(false);
+    expect(component.productos()).toHaveLength(1);
+  });
+
+  it('si el servidor rechaza, el formulario sigue abierto con lo capturado', async () => {
+    await responder();
+    component.openEditModal(producto);
+    const guardado = enviar();
+    http.expectOne(`${API}/productos/1`).flush({ mensaje: 'Nombre repetido' }, { status: 409, statusText: 'Conflict' });
+    await guardado;
+    expect(component.isModalOpen).toBe(true);
+    expect(component.currentProducto.nombre).toBe('NB-X200');
+  });
+
+  it('no envía un precio 0 o con 3 decimales', async () => {
+    await responder();
+    component.openCreateModal();
+    for (const precio of [0, 1.234]) {
+      Object.assign(component.currentProducto, { nombre: 'MK-1', precio });
+      await enviar();
+    }
+    http.expectNone(`${API}/productos`);
+  });
+
+  it('elimina el producto y vuelve a pedir la lista', async () => {
+    await responder();
+    component.openDeleteModal(producto);
+    const borrado = component.confirmDelete();
+    const baja = http.expectOne(`${API}/productos/1`);
+    expect(baja.request.method).toBe('DELETE');
+    baja.flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
+    await responder([]);
+    await borrado;
+    expect(component.productos()).toHaveLength(0);
+  });
 });
