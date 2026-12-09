@@ -4,23 +4,25 @@ import { FormsModule } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
-import { statusTone } from '../../shared/ui/status';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
 
 export interface CategoriaProducto {
-  id_categoria: number;
+  idCategoria: number;
   nombre: string;
-  activo_categoria: boolean;
 }
 
 export interface Producto {
-  id_producto: number;
+  idProducto: number;
   nombre: string;
   precio: number;
-  activo_producto: boolean;
-  id_categoria: number;
+  idCategoria: number;
+  nombreCategoria: string;
 }
+
+const API = '/api/v1/gestik';
 
 @Component({
   selector: 'app-products',
@@ -39,39 +41,45 @@ export class Products {
   productToDelete: Producto | null = null;
 
   // Retroalimentación visual
-  readonly tono = statusTone;
   readonly guardando = signal(false);
   readonly eliminando = signal(false);
   private readonly toast = inject(ToastService);
+  private readonly http = inject(HttpClient);
 
   // Filtros y Búsqueda
   searchTerm: string = '';
   selectedCategoriaId: number | '' = '';
-  selectedEstado: string = '';
 
   // Paginación
   currentPage: number = 1;
   pageSize: number = 10;
 
-  // Categorías
-  categorias: CategoriaProducto[] = [
-    { id_categoria: 1, nombre: 'Material de Instalación', activo_categoria: true },
-    { id_categoria: 2, nombre: 'Equipos y Dispositivos', activo_categoria: true },
-    { id_categoria: 3, nombre: 'Herramientas y Accesorios', activo_categoria: true },
-    { id_categoria: 4, nombre: 'Servicios y Mantenimiento', activo_categoria: true }
-  ];
+  readonly categorias = signal<CategoriaProducto[]>([]);
+  readonly productos = signal<Producto[]>([]);
+  readonly cargando = signal(true);
+  readonly errorCarga = signal(false);
 
-  // Catálogo inicial
-  productosList: Producto[] = [
-    { id_producto: 1, nombre: 'Cable UTP Cat 6 (Bobina 305m)', precio: 1850.00, activo_producto: true, id_categoria: 1 },
-    { id_producto: 2, nombre: 'Conector RJ45 Blindado (Bolsa 100 pzas)', precio: 320.50, activo_producto: true, id_categoria: 1 },
-    { id_producto: 3, nombre: 'Router Inalámbrico Doble Banda Gigabit', precio: 1250.00, activo_producto: true, id_categoria: 2 },
-    { id_producto: 4, nombre: 'Switch 8 Puertos Gigabit Ethernet', precio: 680.00, activo_producto: true, id_categoria: 2 },
-    { id_producto: 5, nombre: 'Pinzas Ponchadoras Profesionales RJ45', precio: 450.00, activo_producto: false, id_categoria: 3 },
-    { id_producto: 6, nombre: 'Mantenimiento Preventivo de Enlace', precio: 800.00, activo_producto: true, id_categoria: 4 }
-  ];
+  constructor(private router:Router) {
+    this.cargar();
+  }
 
-  constructor(private router:Router) {}
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.errorCarga.set(false);
+    try {
+      const [categorias, productos] = await Promise.all([
+        firstValueFrom(this.http.get<CategoriaProducto[]>(`${API}/categorias-producto`)),
+        firstValueFrom(this.http.get<Producto[]>(`${API}/productos`)),
+      ]);
+      this.categorias.set(categorias);
+      this.productos.set(productos);
+      this.currentPage = Math.min(this.currentPage, this.totalPages);
+    } catch {
+      this.errorCarga.set(true);
+    } finally {
+      this.cargando.set(false);
+    }
+  }
 
   goToMain(){
   this.router.navigate(['/admin/main']);
@@ -79,10 +87,6 @@ export class Products {
 
   // Formulario actual
   currentProducto: Producto = this.getEmptyProducto();
-
-  get countActivos(): number {
-    return this.productosList.filter(p => p.activo_producto).length;
-  }
 
   // --- Modal Formulario (Crear / Editar) ---
   openCreateModal(): void {
@@ -106,7 +110,7 @@ export class Products {
   async saveProduct(event: Event): Promise<void> {
     event.preventDefault();
 
-    if (this.guardando() || !this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.id_categoria) {
+    if (this.guardando() || !this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.idCategoria) {
       return;
     }
 
@@ -116,27 +120,10 @@ export class Products {
     const editando = this.isEditing;
     const nombre = this.currentProducto.nombre.trim();
 
-    if (this.isEditing) {
-      // Actualizar producto existente
-      const index = this.productosList.findIndex(p => p.id_producto === this.currentProducto.id_producto);
-      if (index !== -1) {
-        this.productosList[index] = {
-          ...this.currentProducto,
-          nombre: this.currentProducto.nombre.trim()
-        };
-      }
-    } else {
-      // Insertar nuevo producto
-      const nextId = this.productosList.length > 0 
-        ? Math.max(...this.productosList.map(p => p.id_producto)) + 1 
-        : 1;
-
-      this.productosList.unshift({
-        ...this.currentProducto,
-        id_producto: nextId,
-        nombre: this.currentProducto.nombre.trim()
-      });
-    }
+    const producto = { ...this.currentProducto, nombre };
+    this.productos.update(lista => editando
+      ? lista.map(p => p.idProducto === producto.idProducto ? producto : p)
+      : [producto, ...lista]);
 
     this.closeModal();
     this.resetPagination();
@@ -164,7 +151,8 @@ export class Products {
     await esperarRespuesta();
     this.eliminando.set(false);
     if (this.productToDelete) {
-      this.productosList = this.productosList.filter(p => p.id_producto !== this.productToDelete!.id_producto);
+      const id = this.productToDelete.idProducto;
+      this.productos.update(lista => lista.filter(p => p.idProducto !== id));
     }
     this.closeDeleteModal();
     
@@ -173,15 +161,6 @@ export class Products {
       this.currentPage = Math.max(1, this.totalPages);
     }
     if (nombre) this.toast.exito('Producto eliminado', `"${nombre}" se quitó del catálogo.`);
-  }
-
-  // --- Cambiar Estado (Activo/Inactivo) ---
-  toggleEstado(producto: Producto): void {
-    producto.activo_producto = !producto.activo_producto;
-    this.toast.info(
-      producto.activo_producto ? 'Producto activado' : 'Producto desactivado',
-      producto.activo_producto ? `"${producto.nombre}" quedó marcado como activo.` : `"${producto.nombre}" quedó marcado como inactivo.`
-    );
   }
 
   // --- Filtros y Búsqueda ---
@@ -197,41 +176,26 @@ export class Products {
   clearAllFilters(): void {
     this.searchTerm = '';
     this.selectedCategoriaId = '';
-    this.selectedEstado = '';
     this.resetPagination();
   }
 
   get hasActiveFilters(): boolean {
-    return Boolean(this.searchTerm.trim() || this.selectedCategoriaId !== '' || this.selectedEstado !== '');
-  }
-
-  getCategoriaNombre(id_categoria: number): string {
-    const cat = this.categorias.find(c => c.id_categoria === id_categoria);
-    return cat ? cat.nombre : 'Sin categoría';
+    return Boolean(this.searchTerm.trim() || this.selectedCategoriaId !== '');
   }
 
   get filteredProductos(): Producto[] {
     const term = this.searchTerm.trim().toLowerCase();
 
-    return this.productosList.filter(item => {
-      const catNombre = this.getCategoriaNombre(item.id_categoria).toLowerCase();
-
+    return this.productos().filter(item => {
       const matchesSearch = !term ||
         item.nombre.toLowerCase().includes(term) ||
-        item.id_producto.toString().includes(term) ||
-        catNombre.includes(term);
+        item.idProducto.toString().includes(term) ||
+        item.nombreCategoria.toLowerCase().includes(term);
 
       const matchesCategoria = this.selectedCategoriaId === '' ||
-        item.id_categoria === Number(this.selectedCategoriaId);
+        item.idCategoria === this.selectedCategoriaId;
 
-      let matchesEstado = true;
-      if (this.selectedEstado === 'true') {
-        matchesEstado = item.activo_producto === true;
-      } else if (this.selectedEstado === 'false') {
-        matchesEstado = item.activo_producto === false;
-      }
-
-      return matchesSearch && matchesCategoria && matchesEstado;
+      return matchesSearch && matchesCategoria;
     });
   }
 
@@ -257,11 +221,11 @@ export class Products {
 
   private getEmptyProducto(): Producto {
     return {
-      id_producto: 0,
+      idProducto: 0,
       nombre: '',
       precio: 0.00,
-      activo_producto: true,
-      id_categoria: this.categorias[0]?.id_categoria || 1
+      idCategoria: this.categorias()[0]?.idCategoria ?? 0,
+      nombreCategoria: ''
     };
   }
   
