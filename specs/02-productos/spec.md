@@ -19,7 +19,7 @@ Que el catálogo de productos del administrador lea y escriba en la API. Hoy mue
 
 ## Reglas de negocio
 - RN-02-01: Nombre obligatorio, máximo 100 caracteres. Precio mayor que 0, con máximo 2 decimales.
-- RN-02-02: Los rechazos del servidor (por ejemplo, 409 por nombre repetido) se muestran con su `mensaje` y el formulario queda abierto con lo capturado.
+- RN-02-02: Los rechazos del servidor (por ejemplo, 409 por nombre repetido) se muestran en lenguaje claro (los textos técnicos de la API se traducen) y el formulario queda abierto con lo capturado.
 
 ## Contrato de la API
 Rutas bajo `/api/v1/gestik`.
@@ -72,7 +72,7 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 | CA-02-01 | OK | Navegador como administrador (2026-12-09): 17 productos y 6 categorías, con categoría y precio |
 | CA-02-02 | OK | Alta de `ZZ-prueba-front` → POST 201; tras recargar hay 18 |
 | CA-02-03 | OK | PUT 200; tras recargar: `ZZ-prueba-front-editado`, Soportes Movibles, $250.50 |
-| CA-02-04 | OK | Renombrar a `NB-X200` → 409; aviso «La operación viola una restricción de la base de datos» y formulario abierto |
+| CA-02-04 | OK | Renombrar a `NB-X200` → 409; aviso «Ya existe un registro con esos datos, quizá uno que se eliminó antes. Usa un nombre diferente.» y formulario abierto |
 | CA-02-05 | OK | DELETE 204; tras recargar hay 17 y no aparece |
 | CA-02-06 | OK | Con precio 0 y 1.234 «Guardar» queda deshabilitado |
 | CA-02-07 | OK | Con la petición forzada a fallar: «No pudimos cargar los productos» y «Reintentar» recupera los 17 |
