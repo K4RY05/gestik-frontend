@@ -2,3 +2,5 @@
  * src/styles/panel.css. Aquí solo lo propio de Productos. */
 .category-name { color: var(--g-ink-2); font-weight: 600; }
 .price-val { color: var(--g-ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.action-btn:disabled { opacity: 0.45; cursor: not-allowed; }

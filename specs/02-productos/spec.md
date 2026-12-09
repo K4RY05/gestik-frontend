@@ -15,7 +15,7 @@ Que el catálogo de productos del administrador lea y escriba en la API. Hoy mue
 - RF-02-03: "Eliminar" DEBE pedir confirmación y dar de baja el producto.
 - RF-02-04: Después de guardar o eliminar, el listado DEBE volver a pedirse a la API.
 - RF-02-05: Se conservan la búsqueda, el filtro por categoría y la paginación, sobre la lista ya cargada.
-- RF-02-06: Se quitan "Activar/Desactivar", la columna y el filtro de estatus y la tarjeta "Productos activos": la API solo lista activos y no permite reactivar.
+- RF-02-06: La tabla DEBE mostrar activos e inactivos con su estatus, filtro por estado y botón "Activar/Desactivar" (spec 13 del backend). Un inactivo no se puede editar ni eliminar.
 
 ## Reglas de negocio
 - RN-02-01: Nombre obligatorio, máximo 100 caracteres. Precio mayor que 0, con máximo 2 decimales.
@@ -31,6 +31,8 @@ Rutas bajo `/api/v1/gestik`.
 | POST | `/productos` | `{nombre, precio, idCategoria}` | 201 | 400 · 403 · 409 |
 | PUT | `/productos/{id}` | `{nombre, precio, idCategoria}` | 200 | 400 · 403 · 404 · 409 |
 | DELETE | `/productos/{id}` | — | 204 | 403 · 404 |
+| GET | `/productos/inactivos` | — | 200 lista de producto | 401 · 403 |
+| PATCH | `/productos/{id}/reactivar` | — | 200 | 400 (categoría inactiva) · 403 · 404 |
 
 ## Criterios de aceptación
 - CA-02-01: La tabla muestra los mismos productos que `GET /productos`, con categoría y precio.
@@ -40,6 +42,8 @@ Rutas bajo `/api/v1/gestik`.
 - CA-02-05: Eliminar quita el producto y no reaparece al recargar.
 - CA-02-06: Un precio 0 o con 3 decimales no se envía.
 - CA-02-07: Si la carga falla, la pantalla lo dice y permite reintentar (no muestra "no hay productos").
+
+- CA-02-08: "Desactivar" deja el producto como Inactivo y "Activar" lo regresa; ambos persisten al recargar.
 
 ## Fuera de alcance
 Crear, editar o eliminar categorías (ver S1). Productos en los formularios del vendedor (specs 04 y 05).
@@ -66,6 +70,8 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 - [x] T02 Alta, edición y baja (RF-02-02…04; RN-02-01, 02) → `feat(productos): crear, editar y eliminar contra la API [spec-02]`
 - [x] T03 Verificar CA-02-01…07 en el navegador y registrar el resultado
 
+- [x] T04 Activar y desactivar (RF-02-06; CA-02-08) → `feat(productos): activar y desactivar productos [spec-02]`
+
 ## Resultado de la verificación
 | CA | Resultado | Evidencia |
 |---|---|---|
@@ -76,3 +82,4 @@ Crear, editar o eliminar categorías (ver S1). Productos en los formularios del 
 | CA-02-05 | OK | DELETE 204; tras recargar hay 17 y no aparece |
 | CA-02-06 | OK | Con precio 0 y 1.234 «Guardar» queda deshabilitado |
 | CA-02-07 | OK | Con la petición forzada a fallar: «No pudimos cargar los productos» y «Reintentar» recupera los 17 |
+| CA-02-08 | OK | Producto #101 (2026-12-09): «Activar» → Activo (18 activos) y «Desactivar» → Inactivo (17), ambos tras recargar |

@@ -5,7 +5,7 @@ import { Products } from './products';
 
 const API = '/api/v1/gestik';
 const categoria = { idCategoria: 2, nombre: 'Soportes' };
-const producto = { idProducto: 1, nombre: 'NB-X200', precio: 199.99, idCategoria: 2, nombreCategoria: 'Soportes' };
+const producto = { idProducto: 1, nombre: 'NB-X200', precio: 199.99, idCategoria: 2, nombreCategoria: 'Soportes', activo: true };
 
 describe('Products', () => {
   let component: Products;
@@ -23,9 +23,10 @@ describe('Products', () => {
     component = fixture.componentInstance;
   });
 
-  async function responder(productos = [producto]) {
+  async function responder(productos = [producto], inactivos: typeof productos = []) {
     http.expectOne(`${API}/categorias-producto`).flush([categoria]);
     http.expectOne(`${API}/productos`).flush(productos);
+    http.expectOne(`${API}/productos/inactivos`).flush(inactivos);
     await fixture.whenStable();
   }
 
@@ -37,7 +38,9 @@ describe('Products', () => {
 
   it('si la carga falla lo dice y permite reintentar', async () => {
     http.expectOne(`${API}/categorias-producto`).flush([categoria]);
+    const inactivos = http.expectOne(`${API}/productos/inactivos`);
     http.expectOne(`${API}/productos`).flush(null, { status: 504, statusText: 'Timeout' });
+    inactivos.flush([]);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('No pudimos cargar los productos');
     component.cargar();
@@ -81,6 +84,29 @@ describe('Products', () => {
       await enviar();
     }
     http.expectNone(`${API}/productos`);
+  });
+
+  it('activa un producto inactivo y desactiva uno activo', async () => {
+    await responder([], [producto]);
+    expect(component.countActivos).toBe(0);
+
+    const activar = component.toggleEstado(component.productos()[0]);
+    const patch = http.expectOne(`${API}/productos/1/reactivar`);
+    expect(patch.request.method).toBe('PATCH');
+    patch.flush({});
+    await Promise.resolve();
+    await responder();
+    await activar;
+    expect(component.countActivos).toBe(1);
+
+    const desactivar = component.toggleEstado(component.productos()[0]);
+    const baja = http.expectOne(`${API}/productos/1`);
+    expect(baja.request.method).toBe('DELETE');
+    baja.flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
+    await responder([], [producto]);
+    await desactivar;
+    expect(component.countActivos).toBe(0);
   });
 
   it('elimina el producto y vuelve a pedir la lista', async () => {
