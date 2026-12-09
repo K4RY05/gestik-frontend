@@ -32,12 +32,26 @@ function leer(): Guardada | null {
   }
 }
 
+// Textos de la API escritos para programadores, traducidos para quien usa la app.
+const MENSAJES_CLAROS: Record<string, string> = {
+  'La operación viola una restricción de la base de datos':
+    'Ya existe un registro con esos datos, quizá uno que se eliminó antes. Usa un nombre diferente.',
+  'Credenciales ausentes o inválidas': 'El usuario o la contraseña no son correctos.',
+  'El cuerpo de la petición no es un JSON válido o tiene un tipo incorrecto':
+    'Algún dato no tiene el formato correcto. Revísalo e intenta de nuevo.',
+};
+
 export function mensajeError(error: unknown): string {
   const e = error as HttpErrorResponse;
   if ([0, 502, 503, 504].includes(e.status)) {
     return 'El servidor está arrancando. Espera un minuto y vuelve a intentar.';
   }
-  return e.error?.mensaje ?? 'No se pudo completar la operación.';
+  if (e.status >= 500) {
+    return 'Algo falló de nuestro lado. Intenta de nuevo en un momento.';
+  }
+  const mensaje: string | undefined = e.error?.mensaje;
+  if (mensaje === 'Datos inválidos') return 'Revisa los datos capturados e intenta de nuevo.';
+  return MENSAJES_CLAROS[mensaje ?? ''] ?? mensaje ?? 'No se pudo completar la operación.';
 }
 
 @Injectable({ providedIn: 'root' })

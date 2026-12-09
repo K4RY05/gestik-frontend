@@ -79,6 +79,13 @@ describe('Sesión', () => {
     expect(String(guard(['Administrador']))).toBe('/seller/main');
   });
 
+  it('no muestra mensajes técnicos', () => {
+    const de = (status: number, mensaje: string) => mensajeError({ status, error: { mensaje } });
+    expect(de(409, 'La operación viola una restricción de la base de datos')).toContain('Ya existe');
+    expect(de(500, 'Error al acceder a la base de datos')).not.toContain('base de datos');
+    expect(de(400, 'La categoría 9 no existe o está inactiva')).toBe('La categoría 9 no existe o está inactiva');
+  });
+
   it('avisa que el servidor está arrancando', () => {
     expect(mensajeError({ status: 504 })).toContain('arrancando');
     expect(mensajeError({ status: 401, error: { mensaje: 'Credenciales incorrectas' } })).toBe('Credenciales incorrectas');
