@@ -1,7 +1,6 @@
 /* Los estilos del formulario viven en src/styles/registro.css
  * (compartidos con el Formato de entrega). Aquí solo lo propio de esta pantalla. */
 :host {
-  display: block;
   background: var(--g-bg);
   color: var(--g-ink);
 }

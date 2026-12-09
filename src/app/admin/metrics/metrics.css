@@ -15,8 +15,6 @@
   --alerta: #b91c1c;
   --aviso: #c2410c;
 
-  display: block;
-  min-height: 100vh;
   background: var(--fondo);
   color: var(--tinta);
   font-family: var(--fuente);
@@ -27,6 +25,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 .tablero {
+  width: 100%;
   max-width: 1280px;
   margin: 0 auto;
   padding: 28px 24px 56px;
