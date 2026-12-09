@@ -1,0 +1,71 @@
+# Spec 02 ⚡ — Productos y categorías
+**Estado:** Borrador · **Modo:** rápido (spec, plan y tareas en este archivo, una sola aprobación) · **Depende de:** spec 01 y spec 05 del backend
+
+# 1. Spec
+
+## Objetivo
+Que el catálogo de productos del administrador lea y escriba en la API. Hoy muestra datos fijos y lo que se guarda se pierde al recargar.
+
+## Historias de usuario
+- Como administrador quiero dar de alta, corregir y eliminar productos, para que el catálogo esté al día.
+
+## Requisitos funcionales
+- RF-02-01: La pantalla DEBE cargar productos y categorías de la API al abrirse, e indicar que está cargando.
+- RF-02-02: El administrador DEBE poder crear y editar un producto (nombre, categoría, precio).
+- RF-02-03: "Eliminar" DEBE pedir confirmación y dar de baja el producto.
+- RF-02-04: Después de guardar o eliminar, el listado DEBE volver a pedirse a la API.
+- RF-02-05: Se conservan la búsqueda, el filtro por categoría y la paginación, sobre la lista ya cargada.
+- RF-02-06: Se quitan "Activar/Desactivar", la columna y el filtro de estatus y la tarjeta "Productos activos": la API solo lista activos y no permite reactivar.
+
+## Reglas de negocio
+- RN-02-01: Nombre obligatorio, máximo 100 caracteres. Precio mayor que 0, con máximo 2 decimales.
+- RN-02-02: Los rechazos del servidor (por ejemplo, 409 por nombre repetido) se muestran con su `mensaje` y el formulario queda abierto con lo capturado.
+
+## Contrato de la API
+Rutas bajo `/api/v1/gestik`.
+
+| Método | Ruta | Entrada | Respuesta OK | Errores |
+|---|---|---|---|---|
+| GET | `/categorias-producto` | — | 200 `[{idCategoria, nombre}]` | 401 |
+| GET | `/productos` | — | 200 `[{idProducto, nombre, precio, idCategoria, nombreCategoria}]` | 401 |
+| POST | `/productos` | `{nombre, precio, idCategoria}` | 201 | 400 · 403 · 409 |
+| PUT | `/productos/{id}` | `{nombre, precio, idCategoria}` | 200 | 400 · 403 · 404 · 409 |
+| DELETE | `/productos/{id}` | — | 204 | 403 · 404 |
+
+## Criterios de aceptación
+- CA-02-01: La tabla muestra los mismos productos que `GET /productos`, con categoría y precio.
+- CA-02-02: Un producto nuevo sigue en la lista al recargar la página.
+- CA-02-03: Editar nombre, precio y categoría se refleja al recargar.
+- CA-02-04: Un nombre repetido muestra el mensaje del servidor y no cierra el formulario.
+- CA-02-05: Eliminar quita el producto y no reaparece al recargar.
+- CA-02-06: Un precio 0 o con 3 decimales no se envía.
+- CA-02-07: Si la carga falla, la pantalla lo dice y permite reintentar (no muestra "no hay productos").
+
+## Fuera de alcance
+Crear, editar o eliminar categorías (ver S1). Productos en los formularios del vendedor (specs 04 y 05).
+
+## Supuestos y preguntas abiertas
+- S1: Las categorías solo se leen, porque la pantalla actual no tiene dónde administrarlas. Si se quiere su CRUD, es una pantalla nueva y se agrega a esta spec.
+- S2: La verificación escribe en la base real con productos `ZZ-prueba-…`, que quedan dados de baja al terminar.
+
+# 2. Plan
+
+## Archivos
+| Archivo | Cambio |
+|---|---|
+| `admin/products/products.ts` | `HttpClient` en lugar del arreglo fijo; tipos iguales a `ProductoDTO` y `CategoriaProductoDTO` |
+| `admin/products/products.html` | Nombres de campo del DTO, estados de carga y error, quitar lo de estatus |
+| `admin/products/products.spec.ts` | Pruebas con `HttpTestingController`: carga, alta, rechazo y baja |
+
+## Decisiones
+- Las llamadas van en el componente: es el único que las usa. Si las specs 04 o 05 las necesitan, se mueven a un servicio.
+- Los avisos de error los pone el interceptor de la spec 01; el componente no los repite.
+
+# 3. Tareas
+- [ ] T01 Cargar productos y categorías, con carga y error; quitar estatus (RF-02-01, 05, 06) → `feat(productos): listar desde la API [spec-02]`
+- [ ] T02 Alta, edición y baja (RF-02-02…04; RN-02-01, 02) → `feat(productos): crear, editar y eliminar contra la API [spec-02]`
+- [ ] T03 Verificar CA-02-01…07 en el navegador y registrar el resultado
+
+## Resultado de la verificación
+| CA | Resultado | Evidencia |
+|---|---|---|

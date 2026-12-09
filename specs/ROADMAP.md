@@ -3,7 +3,7 @@
 | ID | Spec | Contenido | Modo | Estado |
 |---|---|---|---|---|
 | 01 | [conexion-sesion](01-conexion-sesion/spec.md) | Proxy, `HttpClient`, login, guards por rol, errores | Completo | Verificada |
-| 02 | productos | Productos y categorías | ⚡ | Pendiente |
+| 02 | [productos](02-productos/spec.md) | Productos y categorías | ⚡ | Borrador |
 | 03 | personal | Empleados, usuarios y roles | Completo | Pendiente |
 | 04 | entregas | Catálogos, clientes, direcciones y formato de entrega | Completo | Pendiente |
 | 05 | ordenes-servicio | Alta de orden, técnicos, listados de vendedor e instalador | Completo | Pendiente |
