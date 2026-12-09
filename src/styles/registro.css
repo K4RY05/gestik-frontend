@@ -5,6 +5,7 @@
  * ========================================================= */
 
 .registro {
+  width: 100%;
   --ink: var(--g-ink);
   --muted: var(--g-muted);
   --line: var(--g-line);

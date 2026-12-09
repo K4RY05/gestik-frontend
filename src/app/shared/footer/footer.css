@@ -1,3 +1,9 @@
+/* El host es el hijo flexible de la página: aquí va el empujón al fondo */
+:host {
+  display: block;
+  margin-top: auto;
+}
+
 .footer-container {
   --g-focus-ring: #ffffff;
   background-color: #023373;
@@ -5,7 +11,6 @@
   padding: 1.5rem 2rem;
   font-family: var(--g-font);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
-  margin-top: auto; /* Empuja el footer al fondo de la pantalla si sobra espacio */
 }
 
 .footer-content {
