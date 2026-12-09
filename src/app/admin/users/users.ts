@@ -1,12 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
 import { statusTone } from '../../shared/ui/status';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
+import { Dialogo } from '../../shared/ui/dialogo';
 
 export interface Rol {
   id_rol: number;
@@ -28,7 +29,7 @@ export interface EmpleadoUsuario {
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, FormsModule, Navbar, Footer],
+  imports: [CommonModule, FormsModule, Navbar, Footer, Dialogo],
   styleUrl: './users.css',
   templateUrl: './users.html',
 })
@@ -124,21 +125,22 @@ export class Users {
   }
 
   closeModal(): void {
+    if (this.guardando()) return;
     this.isModalOpen = false;
     this.isEditing = false;
     this.currentEmployee = this.getEmptyEmployee();
   }
 
-  async saveEmployee(event: Event): Promise<void> {
-    event.preventDefault();
+  async saveEmployee(form: NgForm): Promise<void> {
+    if (this.guardando()) return;
 
-    if (
-      this.guardando() ||
-      !this.currentEmployee.nombre.trim() ||
-      !this.currentEmployee.sucursal.trim() ||
-      !this.currentEmployee.nombre_usuario.trim() ||
-      (!this.isEditing && !this.currentEmployee.password?.trim())
-    ) {
+    // Si falta algo, se marcan los campos en rojo y el cursor va al primero que falta
+    const nombreVacio = !this.currentEmployee.nombre.trim();
+    const usuarioVacio = !this.currentEmployee.nombre_usuario.trim();
+    if (form.invalid || nombreVacio || usuarioVacio) {
+      form.control.markAllAsTouched();
+      const primero = document.querySelector<HTMLElement>('.modal-form .ng-invalid:not(form)');
+      primero?.focus();
       return;
     }
 
@@ -158,8 +160,8 @@ export class Users {
         };
       }
     } else {
-      const nextIdEmp = this.empleadosList.length > 0 
-        ? Math.max(...this.empleadosList.map(e => e.id_empleado)) + 1 
+      const nextIdEmp = this.empleadosList.length > 0
+        ? Math.max(...this.empleadosList.map(e => e.id_empleado)) + 1
         : 1;
       const nextIdUser = this.empleadosList.length > 0
         ? Math.max(...this.empleadosList.map(e => e.id_usuario)) + 1
@@ -188,6 +190,7 @@ export class Users {
   }
 
   closeDeleteModal(): void {
+    if (this.eliminando()) return;
     this.employeeToDelete = null;
     this.isDeleteModalOpen = false;
   }
@@ -212,7 +215,8 @@ export class Users {
     empleado.activo_empleado = !empleado.activo_empleado;
     this.toast.info(
       empleado.activo_empleado ? 'Cuenta activada' : 'Cuenta desactivada',
-      empleado.activo_empleado ? `${empleado.nombre} ya puede entrar al sistema.` : `${empleado.nombre} ya no podrá entrar hasta que la actives.`
+      empleado.activo_empleado ? `${empleado.nombre} ya puede entrar al sistema.` : `${empleado.nombre} ya no podrá entrar hasta que la actives.`,
+      { texto: 'Deshacer', fn: () => { empleado.activo_empleado = !empleado.activo_empleado; } }
     );
   }
 

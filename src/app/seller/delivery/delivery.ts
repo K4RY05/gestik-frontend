@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators,
@@ -11,6 +11,15 @@ import { DeliveryPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pd
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
 import { mensajeAmable } from '../../shared/ui/mensajes';
+import { Numero } from '../../shared/ui/numero';
+import { Dialogo } from '../../shared/ui/dialogo';
+import { ConfirmarService } from '../../shared/ui/confirmar/confirmar.service';
+import { ClientesService, ClienteConocido } from '../../shared/ui/clientes.service';
+import { buscarCP, DatosCP } from '../../shared/ui/codigos-postales';
+import { avisoFecha, fechaClara, fechaLarga } from '../../shared/ui/fecha-clara';
+import {
+  Borrador, ConCaptura, borrarBorrador, guardarBorrador, leerBorrador, restaurarFormulario
+} from '../../shared/ui/borrador';
 
 type Seccion = 'venta' | 'cliente' | 'entrega' | 'productos' | 'pago';
 
@@ -34,7 +43,10 @@ const n = (v: unknown): number => Number(v) || 0;
 const redondear = (x: number): number => Math.round(x * 100) / 100;
 const vacio = (v: unknown): boolean => v === null || v === undefined || v === '';
 
-const FILAS_INICIALES = 2;
+const FILAS_INICIALES = 1;
+const CLAVE_BORRADOR = 'borrador.entrega';
+const pesos = (x: number): string =>
+  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(x);
 const CLAVE_RECORDAR = 'delivery.ultimos';
 const TASA_IVA = 16; // todos los productos llevan IVA (%), ya incluido en el precio
 const ORDEN_SECCIONES: Seccion[] = ['venta', 'cliente', 'entrega', 'productos', 'pago'];
@@ -108,11 +120,11 @@ function validarEstatus(f: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-delivery',
-  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, DeliveryPdf],
+  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, DeliveryPdf, Numero, Dialogo],
   styleUrl: './delivery.css',
   templateUrl: './delivery.html',
 })
-export class Delivery implements OnInit {
+export class Delivery implements OnInit, ConCaptura {
   registroForm!: FormGroup;
 
   intentoEnvio = false;
@@ -120,6 +132,22 @@ export class Delivery implements OnInit {
   /** true mientras se guarda: el botón muestra "Guardando…" y no admite doble clic. */
   readonly guardando = signal(false);
   private readonly toast = inject(ToastService);
+  private readonly confirmar = inject(ConfirmarService);
+  private readonly clientes = inject(ClientesService);
+
+  /** Ventana de revisión antes de guardar. */
+  revisando = false;
+  /** Borrador encontrado al entrar (captura anterior que no se guardó). */
+  borradorPendiente: Borrador | null = null;
+  /** Aviso de un cambio automático entre estatus de pago y anticipo. */
+  avisoPago = '';
+  /** Cliente ya registrado con el teléfono capturado. */
+  clienteEncontrado: ClienteConocido | null = null;
+  private telefonoIgnorado = '';
+  /** Datos del código postal capturado (colonias sugeridas). */
+  datosCP: DatosCP | null = null;
+  private temporizadorBorrador: ReturnType<typeof setTimeout> | null = null;
+
   faltantes: Pendiente[] = [];
   progreso = 0;
   totales: Totales = calcularTotales({});
@@ -151,7 +179,7 @@ export class Delivery implements OnInit {
   ];
 
   readonly disponibilidadOpc = ['Pagado', 'Falta por pagar', 'Sin pagar'];
-  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta Credito', 'Tarjeta Debito'];
+  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta de crédito', 'Tarjeta de débito'];
 
   readonly tasaIva = TASA_IVA;
 
@@ -232,20 +260,136 @@ export class Delivery implements OnInit {
     this.registroForm.get('tipoEntrega')!.valueChanges.subscribe(() => this.actualizarCondicionales());
 
     // Estatus de pago y anticipo van ligados en los dos sentidos
-    this.registroForm.get('disponibilidad')!.valueChanges.subscribe(v => this.anticipoDesdeEstatus(v));
-    this.registroForm.get('anticipo')!.valueChanges.subscribe(v => this.estatusDesdeAnticipo(n(v)));
+    this.registroForm.get('disponibilidad')!.valueChanges.subscribe(v => { this.avisoPago = ''; this.anticipoDesdeEstatus(v); });
+    this.registroForm.get('anticipo')!.valueChanges.subscribe(v => { this.avisoPago = ''; this.estatusDesdeAnticipo(n(v)); });
+    this.registroForm.get('telefono')!.valueChanges.subscribe(v => this.revisarTelefono(v));
+    this.registroForm.get('cp')!.valueChanges.subscribe(v => this.revisarCP(v));
+
     this.registroForm.valueChanges.subscribe(() => {
       this.asegurarFilaLibre();
       this.recalcular();
+      this.programarBorrador();
     });
     this.recalcular();
+
+    this.borradorPendiente = leerBorrador(CLAVE_BORRADOR);
+  }
+
+  // ==========================================
+  // BORRADOR Y SALIDA SIN GUARDAR
+  // ==========================================
+  /** Guarda la captura en este equipo un momento después de cada cambio. */
+  private programarBorrador(): void {
+    if (!this.registroForm.dirty || this.guardadoOk) return;
+    if (this.temporizadorBorrador) clearTimeout(this.temporizadorBorrador);
+    this.temporizadorBorrador = setTimeout(() => this.guardarBorradorYa(), 600);
+  }
+
+  private guardarBorradorYa(): void {
+    if (this.temporizadorBorrador) clearTimeout(this.temporizadorBorrador);
+    this.temporizadorBorrador = null;
+    if (this.registroForm.dirty && !this.guardadoOk) guardarBorrador(CLAVE_BORRADOR, this.registroForm.getRawValue());
+  }
+
+  get fechaBorrador(): string {
+    const d = this.borradorPendiente ? new Date(this.borradorPendiente.fecha) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    const hora = d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    return `${fechaClara(d)} a las ${hora}`;
+  }
+
+  recuperarBorrador(): void {
+    const b = this.borradorPendiente;
+    if (!b) return;
+    const { folio, fecha, ...valor } = b.valor ?? {};
+    restaurarFormulario(this.registroForm, valor, { productos: () => this.crearFilaProducto() });
+    this.actualizarCondicionales();
+    this.borradorPendiente = null;
+    this.recalcular();
+    this.avisoPago = '';
+    this.toast.info('Captura recuperada', 'Revisa los datos antes de guardar.');
+  }
+
+  descartarBorrador(): void {
+    borrarBorrador(CLAVE_BORRADOR);
+    this.borradorPendiente = null;
+  }
+
+  /** Lo usa la ruta antes de salir de la pantalla. */
+  puedeSalir(): boolean | Promise<boolean> {
+    if (!this.registroForm.dirty || this.guardadoOk) return true;
+    this.guardarBorradorYa();
+    return this.confirmar.preguntar({
+      titulo: '¿Salir sin guardar el formato?',
+      detalle: 'Lo que capturaste se queda como borrador en este equipo. Podrás recuperarlo cuando vuelvas a abrir el formato de entrega.',
+      si: 'Salir sin guardar',
+      no: 'Seguir capturando',
+    });
+  }
+
+  /** Avisa antes de cerrar o recargar la pestaña con una captura sin guardar. */
+  @HostListener('window:beforeunload', ['$event'])
+  antesDeCerrar(ev: BeforeUnloadEvent): void {
+    if (this.registroForm?.dirty && !this.guardadoOk) {
+      this.guardarBorradorYa();
+      ev.preventDefault();
+      ev.returnValue = '';
+    }
+  }
+
+  // ==========================================
+  // AYUDAS DE CAPTURA: CLIENTE, C.P. Y FECHAS
+  // ==========================================
+  private revisarTelefono(tel: string): void {
+    const c = this.clientes.buscarPorTelefono(tel);
+    const nombre = String(this.registroForm.get('nombre')?.value ?? '').trim().toLowerCase();
+    this.clienteEncontrado = c && tel !== this.telefonoIgnorado && c.nombre.trim().toLowerCase() !== nombre ? c : null;
+  }
+
+  usarCliente(): void {
+    const c = this.clienteEncontrado;
+    if (!c) return;
+    const { telefono, ...datos } = c;
+    this.registroForm.patchValue(datos);
+    this.clienteEncontrado = null;
+    this.toast.info('Datos del cliente cargados', 'Si es entrega a domicilio, revisa que la dirección siga siendo la misma.');
+  }
+
+  ignorarCliente(): void {
+    this.telefonoIgnorado = this.registroForm.get('telefono')?.value ?? '';
+    this.clienteEncontrado = null;
+  }
+
+  private revisarCP(cp: string): void {
+    this.datosCP = buscarCP(cp);
+    if (!this.datosCP) return;
+    const ciudad = this.registroForm.get('ciudad')!;
+    const colonia = this.registroForm.get('colonia')!;
+    if (!ciudad.value) ciudad.setValue(this.datosCP.ciudad);
+    if (!colonia.value && this.datosCP.colonias.length === 1) colonia.setValue(this.datosCP.colonias[0]);
+  }
+
+  get fechaEntregaLarga(): string { return fechaLarga(this.registroForm.get('fechaEntrega')?.value); }
+  get avisoFechaEntrega(): string { return avisoFecha(this.registroForm.get('fechaEntrega')?.value); }
+
+  nombreEmpleado(id: unknown): string {
+    return this.listaEmpleados.find(e => String(e.id) === String(id))?.nombre ?? '';
+  }
+
+  get textoTipoEntrega(): string {
+    return this.tiposEntrega.find(t => t.v === this.tipo)?.t ?? '';
+  }
+
+  /** Productos completos, para el resumen de revisión. */
+  get productosCompletos(): any[] {
+    return this.productos.value.filter((r: any) => n(r.cantidad) > 0 && String(r.descripcion ?? '').trim());
   }
 
   /** Valores con los que empieza (y se reinicia) el formulario. */
   private valoresBase() {
     const r = this.recordado();
     return {
-      folio: '(New)',
+      folio: 'Nuevo',
       fecha: this.fechaISO(),
       sucursalSalida: r.sucursal,
       vendedor: r.vendedor,
@@ -355,8 +499,30 @@ export class Delivery implements OnInit {
     }, { validators: validarFilaProducto });
   }
 
-  addFilaProducto(): void { this.productos.push(this.crearFilaProducto()); }
-  removeFilaProducto(i: number): void { if (this.productos.length > 1) this.productos.removeAt(i); }
+  /** Agrega una fila y lleva el cursor a su cantidad. */
+  addFilaProducto(): void {
+    this.productos.push(this.crearFilaProducto());
+    this.registroForm.markAsDirty();
+    const i = this.productos.length - 1;
+    setTimeout(() => document.getElementById(`prod-${i}-cantidad`)?.focus());
+  }
+
+  /** Quita una fila. Si tenía datos, ofrece "Deshacer" durante unos segundos. */
+  removeFilaProducto(i: number): void {
+    if (this.productos.length <= 1) return;
+    const ctrl = this.productos.at(i);
+    const v = ctrl.value ?? {};
+    const conDatos = n(v.cantidad) > 0 || String(v.descripcion ?? '').trim() || !vacio(v.precio);
+    this.productos.removeAt(i);
+    this.registroForm.markAsDirty();
+    if (conDatos) {
+      const nombre = String(v.descripcion ?? '').trim();
+      this.toast.info(nombre ? `"${nombre}" quitado` : 'Producto quitado', undefined, {
+        texto: 'Deshacer',
+        fn: () => this.productos.insert(Math.min(i, this.productos.length), ctrl),
+      });
+    }
+  }
 
   /** Siempre queda una fila libre al final: al empezar a llenar la última, se agrega otra. */
   private asegurarFilaLibre(): void {
@@ -395,6 +561,7 @@ export class Delivery implements OnInit {
     const c = this.registroForm.get('anticipo')!;
     c.setValue(this.totales.total || null);
     c.markAsTouched();
+    c.markAsDirty();
   }
 
   /** Al cambiar el anticipo se actualiza el estatus. */
@@ -402,7 +569,9 @@ export class Delivery implements OnInit {
     const total = this.totales.total;
     if (total <= 0) return;
     const estatus = anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Falta por pagar' : 'Sin pagar';
-    this.registroForm.get('disponibilidad')!.setValue(estatus, { emitEvent: false });
+    const c = this.registroForm.get('disponibilidad')!;
+    if (c.value && c.value !== estatus) this.avisoPago = `El estatus de pago cambió a "${estatus}" según el anticipo.`;
+    c.setValue(estatus, { emitEvent: false });
   }
 
   /** Al elegir el estatus se ajusta el anticipo. */
@@ -412,12 +581,17 @@ export class Delivery implements OnInit {
 
     if (estatus === 'Pagado') {
       anticipo.setValue(total > 0 ? total : null, { emitEvent: false });
+      this.avisoPago = total > 0
+        ? `El anticipo cambió a ${pesos(total)} porque marcaste "Pagado".`
+        : 'Cuando captures los productos, el anticipo se igualará al total porque marcaste "Pagado".';
     } else if (estatus === 'Sin pagar') {
+      if (n(anticipo.value) > 0) this.avisoPago = 'Se borró el anticipo porque marcaste "Sin pagar".';
       anticipo.setValue(null, { emitEvent: false });
     } else if (estatus === 'Falta por pagar') {
       const a = n(anticipo.value);
       if (a <= 0 || (total > 0 && a >= total)) {
         anticipo.setValue(null, { emitEvent: false });
+        this.avisoPago = 'Escribe en "Anticipo / pagado" cuánto pagó el cliente.';
         this.irA('f-anticipo'); // para que capture cuánto pagó
       }
     }
@@ -461,6 +635,7 @@ export class Delivery implements OnInit {
     if (f.get('disponibilidad')!.value === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
       f.get('anticipo')!.setValue(this.totales.total, { emitEvent: false });
       this.totales = calcularTotales(f.value);
+      this.avisoPago = `El anticipo cambió a ${pesos(this.totales.total)} para seguir igual al total (está marcado "Pagado").`;
     }
 
     const out: Pendiente[] = [];
@@ -588,6 +763,18 @@ export class Delivery implements OnInit {
       return;
     }
 
+    // Antes de guardar se muestra un resumen para revisar los datos importantes
+    this.revisando = true;
+  }
+
+  cerrarRevision(): void {
+    if (!this.guardando()) this.revisando = false;
+  }
+
+  /** Guarda después de que el usuario revisó el resumen. */
+  async confirmarGuardar(): Promise<void> {
+    if (this.guardando() || this.registroForm.invalid) return;
+
     const datosFinales = this.armarDatos();
     this.guardando.set(true);
     console.log('Formato de entrega listo para enviar a la base de datos:', datosFinales);
@@ -595,8 +782,12 @@ export class Delivery implements OnInit {
     this.guardando.set(false);
 
     this.recordar(datosFinales);
+    this.clientes.recordar(datosFinales);
+    this.revisando = false;
     this.guardadoOk = true;
-    this.toast.exito('¡Listo! Entrega guardada', 'El formato de entrega quedó guardado correctamente.');
+    this.registroForm.markAsPristine();
+    borrarBorrador(CLAVE_BORRADOR);
+    this.toast.exito('Entrega guardada', 'El formato de entrega quedó guardado correctamente.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -621,6 +812,9 @@ export class Delivery implements OnInit {
     this.pdfDatos = null;
     this.intentoEnvio = false;
     this.guardadoOk = false;
+    this.avisoPago = '';
+    this.clienteEncontrado = null;
+    this.registroForm.markAsPristine();
     this.recalcular();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

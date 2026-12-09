@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { sinGuardarGuard } from './shared/ui/borrador';
 
 export const routes: Routes = [
   { 
@@ -23,8 +24,8 @@ export const routes: Routes = [
     data: { roles: ['SELLER', 'ADMIN'] },
     children: [
       { path: 'main', loadComponent: () => import('./seller/mainsaller/mainsaller').then(m => m.Mainsaller) },
-      { path: 'form', loadComponent: () => import('./seller/formsaller/formsaller').then(m => m.Formsaller) },
-      { path: 'delivery', loadComponent: () => import('./seller/delivery/delivery').then(m => m.Delivery) },
+      { path: 'form', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./seller/formsaller/formsaller').then(m => m.Formsaller) },
+      { path: 'delivery', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./seller/delivery/delivery').then(m => m.Delivery) },
       { path: '', redirectTo: 'main', pathMatch: 'full' }
     ]
   },

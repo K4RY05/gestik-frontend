@@ -2,12 +2,10 @@ import { Component } from '@angular/core';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Delivery } from '../delivery/delivery';
-import { Formsaller } from '../formsaller/formsaller';
 import { statusTone } from '../../shared/ui/status';
 import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
+import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
 
 interface InstallationOrder{
   folio: string;
@@ -17,16 +15,14 @@ interface InstallationOrder{
 }
 
 @Component({
-  imports: [FechaClaraPipe, Navbar, Footer, CommonModule, ReactiveFormsModule],
+  imports: [FechaClaraPipe, Navbar, Footer, CommonModule, FormSellerPdf],
   selector: 'app-mainsaller',
   styleUrl: './mainsaller.css',
   templateUrl: './mainsaller.html',
 })
 export class Mainsaller {
-   userName: string = 'User';
-  unassignedTicketsCount: number = 1000;
-  assignedTicketsCount: number = 1000;
-  
+  userName: string = 'User';
+
   installationOrders: InstallationOrder[] = [];
   readonly tono = statusTone;
 
@@ -55,8 +51,19 @@ export class Mainsaller {
     if (page >= 1 && page <= this.totalPages) this.currentPage = page;
   }
 
-  selectedOrder: InstallationOrder | null = null;
-  editForm: FormGroup;
+  /** Datos del folio que se muestra en el visor de PDF; null = cerrado. */
+  datosPdf: any = null;
+  empleados: { id: number; nombre: string }[] = [];
+
+  /** Total de folios de servicio en la lista. */
+  get foliosServicioCount(): number {
+    return this.installationOrders.length;
+  }
+
+  /** Folios que todavía no tienen instalador asignado. */
+  get pendientesAsignarCount(): number {
+    return this.installationOrders.filter(o => o.status.toLowerCase() === 'no asignado').length;
+  }
 
   goToDelivery(){
     this.router.navigate(['/seller/delivery']);
@@ -66,12 +73,7 @@ export class Mainsaller {
     this.router.navigate(['/seller/form']);
   }
 
-  constructor(private fb: FormBuilder, private router:Router) {
-    // Inicializamos el formulario reactivo aquí
-    this.editForm = this.fb.group({
-      ticketFolio: ['', Validators.required]
-    });
-  }
+  constructor(private router: Router) {}
 
   ngOnInit(): void {
     this.fetchDashboardData();
@@ -80,8 +82,7 @@ export class Mainsaller {
   fetchDashboardData(): void {
     // Simulating backend API call
     this.userName = 'X';
-    this.unassignedTicketsCount = 1000;
-    this.assignedTicketsCount = 1000;
+    this.empleados = [{ id: 1, nombre: 'Carlos Ruiz' }];
 
     this.installationOrders = [
       { folio: 'TX-3454', name: 'Jesus', date: '10/06/2026', status: 'No Asignado' },
@@ -89,15 +90,35 @@ export class Mainsaller {
     ];
   }
 
-  
-  onEditOrder(order: InstallationOrder): void {
-    this.selectedOrder = order;
-    this.editForm.patchValue({ ticketFolio: '' }); // Limpiar campo al abrir
-  }
-
-  // Única función para ver detalles
+    /** Abre la orden de servicio del folio en el visor de PDF (solo lectura). */
   onViewOrderDetails(folio: string): void {
-    console.log('Viewing details for order:', folio);
+    // Cuando haya backend: this.ordersService.getByFolio(folio).subscribe(d => this.datosPdf = d);
+    const order = this.installationOrders.find(o => o.folio === folio);
+    this.datosPdf = {
+      folio,
+      fecha: new Date(),
+      fechaInstalacion: new Date(),
+      horaInstalacion: '',
+      referencias: '',
+      observaciones: '',
+      nombre: order?.name ?? '',
+      empresa: '',
+      telefono: '',
+      direccion: '',
+      colonia: '',
+      ciudad: '',
+      cp: '',
+      instaladores: [],
+      datosServicio: [],
+      materiales: [],
+      soportes: [],
+      ivaServicio: 16,
+      ivaMaterial: 16,
+      disponibilidad: '',
+      formaPago: '',
+      estatus: order?.status ?? '',
+      totales: { subtotal: 0, iva: 0, total: 0, anticipo: 0, saldo: 0 },
+    };
   }
 
 }

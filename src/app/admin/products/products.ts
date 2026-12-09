@@ -1,12 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
 import { statusTone } from '../../shared/ui/status';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
+import { Dialogo } from '../../shared/ui/dialogo';
+import { Numero } from '../../shared/ui/numero';
 
 export interface CategoriaProducto {
   id_categoria: number;
@@ -25,7 +27,7 @@ export interface Producto {
 @Component({
   selector: 'app-products',
   standalone: true,
-  imports: [CommonModule, FormsModule, Navbar,Footer],
+  imports: [CommonModule, FormsModule, Navbar, Footer, Dialogo, Numero],
   templateUrl: './products.html',
   styleUrl: './products.css'
 })
@@ -98,15 +100,20 @@ export class Products {
   }
 
   closeModal(): void {
+    if (this.guardando()) return;
     this.isModalOpen = false;
     this.isEditing = false;
     this.currentProducto = this.getEmptyProducto();
   }
 
-  async saveProduct(event: Event): Promise<void> {
-    event.preventDefault();
+  async saveProduct(form: NgForm): Promise<void> {
+    if (this.guardando()) return;
 
-    if (this.guardando() || !this.currentProducto.nombre.trim() || this.currentProducto.precio <= 0 || !this.currentProducto.id_categoria) {
+    // Si falta algo, se marcan los campos en rojo y el cursor va al primero que falta
+    if (form.invalid || !this.currentProducto.nombre.trim() || !(this.currentProducto.precio > 0) || !this.currentProducto.id_categoria) {
+      form.control.markAllAsTouched();
+      const id = !this.currentProducto.nombre.trim() ? 'prodName' : !(this.currentProducto.precio > 0) ? 'prodPrice' : 'prodCat';
+      document.getElementById(id)?.focus();
       return;
     }
 
@@ -127,8 +134,8 @@ export class Products {
       }
     } else {
       // Insertar nuevo producto
-      const nextId = this.productosList.length > 0 
-        ? Math.max(...this.productosList.map(p => p.id_producto)) + 1 
+      const nextId = this.productosList.length > 0
+        ? Math.max(...this.productosList.map(p => p.id_producto)) + 1
         : 1;
 
       this.productosList.unshift({
@@ -153,6 +160,7 @@ export class Products {
   }
 
   closeDeleteModal(): void {
+    if (this.eliminando()) return;
     this.productToDelete = null;
     this.isDeleteModalOpen = false;
   }
@@ -167,7 +175,7 @@ export class Products {
       this.productosList = this.productosList.filter(p => p.id_producto !== this.productToDelete!.id_producto);
     }
     this.closeDeleteModal();
-    
+
     // Si la página quedó vacía al borrar, regresar una página
     if (this.currentPage > this.totalPages) {
       this.currentPage = Math.max(1, this.totalPages);
@@ -180,7 +188,8 @@ export class Products {
     producto.activo_producto = !producto.activo_producto;
     this.toast.info(
       producto.activo_producto ? 'Producto activado' : 'Producto desactivado',
-      producto.activo_producto ? `"${producto.nombre}" quedó marcado como activo.` : `"${producto.nombre}" quedó marcado como inactivo.`
+      producto.activo_producto ? `"${producto.nombre}" ya aparece al capturar folios.` : `"${producto.nombre}" ya no aparece al capturar folios.`,
+      { texto: 'Deshacer', fn: () => { producto.activo_producto = !producto.activo_producto; } }
     );
   }
 
@@ -264,5 +273,5 @@ export class Products {
       id_categoria: this.categorias[0]?.id_categoria || 1
     };
   }
-  
+
 }

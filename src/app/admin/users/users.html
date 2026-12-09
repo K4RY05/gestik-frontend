@@ -14,8 +14,8 @@
 
       <div>
         <span class="welcome-tag">Administración</span>
-        <h1 class="welcome-title">Usuarios y Trabajadores</h1>
-        <p class="welcome-subtitle">Alta, credenciales de acceso y asignación de roles para el personal</p>
+        <h1 class="welcome-title">Usuarios y trabajadores</h1>
+        <p class="welcome-subtitle">Da de alta al personal, su usuario para entrar y lo que puede hacer en el sistema.</p>
       </div>
     </div>
 
@@ -26,7 +26,7 @@
         <line x1="20" y1="8" x2="20" y2="14"></line>
         <line x1="23" y1="11" x2="17" y2="11"></line>
       </svg>
-      <span>Nuevo Trabajador</span>
+      <span>Nuevo trabajador</span>
     </button>
   </header>
 
@@ -34,7 +34,7 @@
   <section class="stats-cards-wrapper">
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">Total Empleados</span>
+        <span class="stat-label">Total de empleados</span>
         <h2 class="stat-number">{{ empleadosList.length }}</h2>
       </div>
       <div class="stat-icon-wrapper blue-theme">
@@ -49,7 +49,7 @@
 
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">Cuentas Activas</span>
+        <span class="stat-label">Cuentas activas</span>
         <h2 class="stat-number">{{ countActivos }}</h2>
       </div>
       <div class="stat-icon-wrapper orange-theme">
@@ -77,7 +77,7 @@
   <div class="table-section-card">
     <div class="table-header-content">
       <div class="table-title-box">
-        <h2 class="table-section-title">Listado de Personal</h2>
+        <h2 class="table-section-title">Listado de personal</h2>
         <span class="table-counter">{{ filteredEmployees.length }} registros</span>
       </div>
 
@@ -88,12 +88,13 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input 
-            type="text" 
-            class="filter-input search-input" 
-            [(ngModel)]="searchTerm" 
+          <input
+            type="text"
+            class="filter-input search-input"
+            [(ngModel)]="searchTerm"
             (ngModelChange)="onFilterChange()"
-            placeholder="Buscar por nombre, usuario..." 
+            placeholder="Buscar por nombre o usuario"
+            aria-label="Buscar trabajador por nombre o usuario"
           />
           @if (searchTerm.trim().length > 0) {
             <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Borrar lo escrito en la búsqueda">
@@ -107,24 +108,24 @@
         </div>
 
         <!-- Filtro por Sucursal -->
-        <select class="filter-input filter-select" [(ngModel)]="selectedSucursal" (ngModelChange)="onFilterChange()">
-          <option value="">Todas las Sucursales</option>
+        <select class="filter-input filter-select" [(ngModel)]="selectedSucursal" (ngModelChange)="onFilterChange()" aria-label="Filtrar por sucursal">
+          <option value="">Todas las sucursales</option>
           @for (suc of sucursalesDisponibles; track suc) {
             <option [value]="suc">{{ suc }}</option>
           }
         </select>
 
         <!-- Filtro por Rol -->
-        <select class="filter-input filter-select" [(ngModel)]="selectedRolId" (ngModelChange)="onFilterChange()">
-          <option value="">Todos los Roles</option>
+        <select class="filter-input filter-select" [(ngModel)]="selectedRolId" (ngModelChange)="onFilterChange()" aria-label="Filtrar por rol">
+          <option value="">Todos los roles</option>
           @for (r of roles; track r.id_rol) {
             <option [value]="r.id_rol">{{ r.nombre_rol }}</option>
           }
         </select>
 
         <!-- Filtro por Estado -->
-        <select class="filter-input filter-select" [(ngModel)]="selectedEstado" (ngModelChange)="onFilterChange()">
-          <option value="">Todos los Estados</option>
+        <select class="filter-input filter-select" [(ngModel)]="selectedEstado" (ngModelChange)="onFilterChange()" aria-label="Filtrar por estatus">
+          <option value="">Todos los estatus</option>
           <option value="true">Activos</option>
           <option value="false">Inactivos</option>
         </select>
@@ -178,10 +179,10 @@
               <td class="text-center">
                 <div class="actions-cell">
                   <!-- Botón Editar -->
-                  <button 
-                    type="button" 
-                    class="action-btn edit-btn" 
-                    (click)="openEditModal(emp)" 
+                  <button
+                    type="button"
+                    class="action-btn edit-btn"
+                    (click)="openEditModal(emp)"
                     [attr.aria-label]="'Editar a ' + emp.nombre"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -192,12 +193,12 @@
                   </button>
 
                   <!-- Botón Activar / Desactivar -->
-                  <button 
-                    type="button" 
-                    class="action-btn" 
+                  <button
+                    type="button"
+                    class="action-btn"
                     [class.toggle-off]="emp.activo_empleado"
                     [class.toggle-on]="!emp.activo_empleado"
-                    (click)="toggleEstado(emp)" 
+                    (click)="toggleEstado(emp)"
                     [attr.aria-label]="(emp.activo_empleado ? 'Desactivar a ' : 'Activar a ') + emp.nombre"
                   >
                     @if (emp.activo_empleado) {
@@ -215,10 +216,10 @@
                   </button>
 
                   <!-- Botón Eliminar -->
-                  <button 
-                    type="button" 
-                    class="action-btn delete-btn" 
-                    (click)="openDeleteModal(emp)" 
+                  <button
+                    type="button"
+                    class="action-btn delete-btn"
+                    (click)="openDeleteModal(emp)"
                     [attr.aria-label]="'Eliminar a ' + emp.nombre"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -248,21 +249,21 @@
           Mostrando <strong>{{ paginatedEmployees.length }}</strong> de <strong>{{ filteredEmployees.length }}</strong> empleados
         </span>
         <div class="pagination-buttons">
-          <button 
-            type="button" 
-            class="page-nav-btn" 
-            [disabled]="currentPage === 1" 
-            (click)="goToPage(currentPage - 1)" 
+          <button
+            type="button"
+            class="page-nav-btn"
+            [disabled]="currentPage === 1"
+            (click)="goToPage(currentPage - 1)"
             aria-label="Página anterior"
           >
             ‹ Anterior
           </button>
           <span class="page-current">{{ currentPage }} / {{ totalPages }}</span>
-          <button 
-            type="button" 
-            class="page-nav-btn" 
-            [disabled]="currentPage >= totalPages" 
-            (click)="goToPage(currentPage + 1)" 
+          <button
+            type="button"
+            class="page-nav-btn"
+            [disabled]="currentPage >= totalPages"
+            (click)="goToPage(currentPage + 1)"
             aria-label="Página siguiente"
           >
             Siguiente ›
@@ -275,33 +276,23 @@
   <!-- MODAL DE ALTA Y EDICIÓN -->
   @if (isModalOpen) {
     <div class="modal-backdrop">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo">
-        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar Trabajador' : 'Registrar Trabajador' }}</h2>
-        
-        <div class="modal-info-row">
-          <div>
-            <span class="info-label">{{ isEditing ? 'ID Empleado:' : 'Módulo:' }}</span>
-            <span class="info-value">{{ isEditing ? '#' + currentEmployee.id_empleado : 'Control de Accesos' }}</span>
-          </div>
-          <div>
-            <span class="info-label">Tipo:</span>
-            <span class="info-value">Personal Operativo</span>
-          </div>
-        </div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo"
+           appDialogo (cerrar)="closeModal()">
+        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar a ' + currentEmployee.nombre : 'Registrar trabajador' }}</h2>
 
-        <form class="modal-form" (submit)="saveEmployee($event)">
+        <form class="modal-form" #formEmp="ngForm" (ngSubmit)="saveEmployee(formEmp)" novalidate>
           <!-- Nombre Completo (empleados.nombre VARCHAR 75) -->
           <div>
-            <label class="input-label" for="empName">Nombre Completo *</label>
-            <input 
-              type="text" 
-              id="empName" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.nombre" 
-              name="nombre" 
-              maxlength="75" 
-              placeholder="Ej. Carlos Mendoza Ruiz" 
-              required 
+            <label class="input-label" for="empName">Nombre completo *</label>
+            <input
+              type="text"
+              id="empName"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.nombre"
+              name="nombre"
+              maxlength="75"
+              placeholder="Ej. Carlos Mendoza Ruiz"
+              required
               #campoNombre="ngModel"
             />
             @if (campoNombre.invalid && campoNombre.touched) {
@@ -311,12 +302,12 @@
 
           <!-- Sucursal (Restringida a las 2 disponibles) -->
           <div>
-            <label class="input-label" for="empBranch">Sucursal de Adscripción *</label>
-            <select 
-              id="empBranch" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.sucursal" 
-              name="sucursal" 
+            <label class="input-label" for="empBranch">Sucursal donde trabaja *</label>
+            <select
+              id="empBranch"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.sucursal"
+              name="sucursal"
               required
             >
               @for (suc of sucursalesDisponibles; track suc) {
@@ -327,12 +318,12 @@
 
           <!-- Rol del Sistema (usuarios.id_rol FK) -->
           <div>
-            <label class="input-label" for="empRol">Rol Asignado *</label>
-            <select 
-              id="empRol" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.id_rol" 
-              name="id_rol" 
+            <label class="input-label" for="empRol">Puesto en el sistema *</label>
+            <select
+              id="empRol"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.id_rol"
+              name="id_rol"
               required
             >
               @for (r of roles; track r.id_rol) {
@@ -343,16 +334,16 @@
 
           <!-- Nombre de Usuario (usuarios.nombre_usuario VARCHAR 50 UNIQUE) -->
           <div>
-            <label class="input-label" for="empUsername">Nombre de Usuario para Login *</label>
-            <input 
-              type="text" 
-              id="empUsername" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.nombre_usuario" 
-              name="nombre_usuario" 
-              maxlength="50" 
-              placeholder="Ej. cmendoza" 
-              required 
+            <label class="input-label" for="empUsername">Usuario para entrar al sistema *</label>
+            <input
+              type="text"
+              id="empUsername"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.nombre_usuario"
+              name="nombre_usuario"
+              maxlength="50"
+              placeholder="Ej. cmendoza"
+              required
               autocomplete="off"
               #campoUsuario="ngModel"
             />
@@ -364,31 +355,34 @@
           <!-- Contraseña (usuarios.password_hash VARCHAR 250) -->
           <div>
             <label class="input-label" for="empPass">
-              {{ isEditing ? 'Nueva Contraseña (Opcional)' : 'Contraseña de Acceso *' }}
+              {{ isEditing ? 'Nueva contraseña (opcional)' : 'Contraseña *' }}
             </label>
-            <input 
-              type="password" 
-              id="empPass" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.password" 
-              name="password" 
+            <input
+              type="password"
+              id="empPass"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.password"
+              name="password"
               [placeholder]="isEditing ? 'Dejar en blanco para conservar la actual' : 'Mínimo 6 caracteres'"
               [required]="!isEditing"
+              minlength="6"
               autocomplete="new-password"
               #campoPass="ngModel"
             />
             @if (campoPass.invalid && campoPass.touched) {
-              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>Escribe una contraseña para que pueda entrar.</small>
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>
+                {{ campoPass.errors?.['minlength'] ? 'La contraseña debe tener al menos 6 letras o números.' : 'Escribe una contraseña para que pueda entrar.' }}
+              </small>
             }
           </div>
 
           <!-- Estado inicial -->
           <div>
             <label class="input-label" for="empStatus">Estatus</label>
-            <select 
-              id="empStatus" 
-              class="modal-input-field" 
-              [(ngModel)]="currentEmployee.activo_empleado" 
+            <select
+              id="empStatus"
+              class="modal-input-field"
+              [(ngModel)]="currentEmployee.activo_empleado"
               name="activo_empleado"
             >
               <option [ngValue]="true">Activo (Con acceso al sistema)</option>
@@ -397,15 +391,13 @@
           </div>
 
           <div class="modal-actions">
-            @if (!currentEmployee.nombre.trim() || !currentEmployee.nombre_usuario.trim() || (!isEditing && !currentEmployee.password?.trim())) {
-              <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Para guardar, llena los campos marcados con *</small>
-            }
+            <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Los datos con * son obligatorios.</small>
             <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="guardando()">Cancelar</button>
-            <button 
-              type="submit" 
-              class="btn-save" 
+            <button
+              type="submit"
+              class="btn-save"
               [class.is-loading]="guardando()"
-              [disabled]="guardando() || !currentEmployee.nombre.trim() || !currentEmployee.nombre_usuario.trim() || (!isEditing && !currentEmployee.password?.trim())"
+              [disabled]="guardando()"
             >
               {{ guardando() ? (isEditing ? 'Actualizando…' : 'Guardando…') : (isEditing ? 'Actualizar' : 'Guardar') }}
             </button>
@@ -418,7 +410,8 @@
   <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN -->
   @if (isDeleteModalOpen && employeeToDelete) {
     <div class="modal-backdrop">
-      <div class="modal-card modal-delete-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-borrar-titulo">
+      <div class="modal-card modal-delete-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-borrar-titulo"
+           appDialogo (cerrar)="closeDeleteModal()">
         <div class="delete-icon-badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
             <polyline points="3 6 5 6 21 6"></polyline>
@@ -430,7 +423,8 @@
         <h2 class="modal-title text-center" id="modal-borrar-titulo">¿Eliminar usuario?</h2>
         <p class="modal-delete-desc text-center">
           ¿Estás seguro de que deseas eliminar a <strong>"{{ employeeToDelete.nombre }}"</strong> (&#64;{{ employeeToDelete.nombre_usuario }})?
-          Esta acción removerá sus credenciales y registros relacionados.
+          Ya no podrá entrar al sistema y esto no se puede deshacer.
+          Si solo quieres quitarle el acceso por un tiempo, mejor usa "Desactivar".
         </p>
 
         <div class="modal-actions justify-center">

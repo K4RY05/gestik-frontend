@@ -4,8 +4,15 @@
     <!-- Lado izquierdo: Logo -->
     <div class="nav-left">
       <div class="logo-wrapper">
-        <span class="logo-text">LOGO</span>
+        <span class="logo-text">Gestik</span>
       </div>
+      <button type="button" class="nav-home" *ngIf="!enInicio" (click)="irAInicio()">
+        <svg aria-hidden="true" class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span>Inicio</span>
+      </button>
     </div>
 
     <!-- Centro: Sucursal -->

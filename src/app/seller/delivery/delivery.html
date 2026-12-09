@@ -14,13 +14,18 @@
         <label for="f-folio">Folio de entrega</label>
         <input id="f-folio" type="text" formControlName="folio" class="folio">
       </div>
-      <div class="field field-sm" [class.is-invalid]="invalido('fecha')">
-        <label for="f-fecha">Fecha <b class="req">*</b></label>
-        <input id="f-fecha" type="date" formControlName="fecha">
-        <small class="msg" *ngIf="invalido('fecha')">{{ mensaje('fecha') }}</small>
+      <div class="field field-sm">
+        <label for="f-fecha">Fecha de creación</label>
+        <input id="f-fecha" type="date" formControlName="fecha" title="Se asigna automáticamente y no se puede cambiar">
       </div>
     </div>
   </header>
+
+  <div class="ui-nota borrador" *ngIf="borradorPendiente" role="status">
+    <span>Tienes un formato de entrega sin guardar del {{ fechaBorrador }}. ¿Quieres recuperarlo?</span>
+    <button type="button" class="primario" (click)="recuperarBorrador()">Recuperar captura</button>
+    <button type="button" (click)="descartarBorrador()">Empezar de cero</button>
+  </div>
 
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
     <span>Formato de entrega guardado correctamente.</span>
@@ -61,7 +66,7 @@
         <div class="field" [class.is-invalid]="invalido('vendedor')" [class.is-valid]="valido('vendedor')">
           <label for="f-vendedor">Quién realizó la venta <b class="req">*</b></label>
           <select id="f-vendedor" formControlName="vendedor">
-            <option value="">Seleccione...</option>
+            <option value="">Elige...</option>
             <option *ngFor="let emp of listaEmpleados" [value]="emp.id">{{ emp.nombre }}</option>
           </select>
           <small class="msg" *ngIf="invalido('vendedor')">{{ mensaje('vendedor') }}</small>
@@ -103,6 +108,12 @@
                  placeholder="10 dígitos" (input)="soloDigitos($event, 'telefono')">
           <small class="msg" *ngIf="invalido('telefono')">{{ mensaje('telefono') }}</small>
         </div>
+
+        <div class="ui-nota span-2" *ngIf="clienteEncontrado as c" role="status">
+          <span>Este teléfono ya está registrado con <b>{{ c.nombre }}</b>. ¿Usar sus datos?</span>
+          <button type="button" class="primario" (click)="usarCliente()">Usar sus datos</button>
+          <button type="button" (click)="ignorarCliente()">No, es otro cliente</button>
+        </div>
       </div>
     </section>
   </div>
@@ -128,10 +139,13 @@
       <div class="field span-3" [class.is-invalid]="invalido('fechaEntrega')" [class.is-valid]="valido('fechaEntrega')">
         <label for="f-fechaEntrega">Fecha de entrega <b class="req">*</b></label>
         <div class="fecha-fila">
-          <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="hoy">
+          <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="hoy"
+                 aria-describedby="f-fechaEntrega-larga">
           <button type="button" class="atajo" (click)="fijarEntrega(0)">Hoy</button>
           <button type="button" class="atajo" (click)="fijarEntrega(1)">Mañana</button>
         </div>
+        <small class="ui-fecha-larga" id="f-fechaEntrega-larga" *ngIf="fechaEntregaLarga">{{ fechaEntregaLarga }}</small>
+        <small class="ui-nota ui-nota--aviso" *ngIf="avisoFechaEntrega" role="status">{{ avisoFechaEntrega }}</small>
         <small class="msg" *ngIf="invalido('fechaEntrega')">{{ mensaje('fechaEntrega') }}</small>
       </div>
 
@@ -161,7 +175,8 @@
 
         <div class="field" [class.is-invalid]="invalido('colonia')" [class.is-valid]="valido('colonia')">
           <label for="f-colonia">Colonia <b class="req">*</b></label>
-          <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off">
+          <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off" list="lista-colonias">
+          <datalist id="lista-colonias"><option *ngFor="let c of datosCP?.colonias ?? []" [value]="c"></option></datalist>
           <small class="msg" *ngIf="invalido('colonia')">{{ mensaje('colonia') }}</small>
         </div>
 
@@ -212,7 +227,7 @@
         <tbody formArrayName="productos">
           <tr *ngFor="let fila of productos.controls; let i = index" [formGroupName]="i">
             <td data-label="Cantidad">
-              <input [id]="'prod-' + i + '-cantidad'" type="number" inputmode="numeric" min="0" placeholder="0"
+              <input [id]="'prod-' + i + '-cantidad'" type="text" appNumero="entero" placeholder="0"
                      formControlName="cantidad" [class.is-invalid]="celdaInvalida(fila, 'cantidad')">
             </td>
             <td data-label="Descripción">
@@ -221,7 +236,7 @@
                      (input)="alEscribirProducto($event, i)" [class.is-invalid]="celdaInvalida(fila, 'descripcion')">
             </td>
             <td data-label="Precio unitario">
-              <input [id]="'prod-' + i + '-precio'" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+              <input [id]="'prod-' + i + '-precio'" type="text" appNumero="decimal" placeholder="0.00"
                      formControlName="precio" [class.is-invalid]="celdaInvalida(fila, 'precio')">
             </td>
             <td data-label="Importe" class="num total-celda">{{ importe(fila) | currency:'MXN':'symbol-narrow' }}</td>
@@ -264,10 +279,10 @@
         <div class="field field-disp" [class.is-invalid]="invalido('disponibilidad')" [class.is-valid]="valido('disponibilidad')">
           <label for="f-disponibilidad">Estatus de pago <b class="req">*</b></label>
           <select id="f-disponibilidad" formControlName="disponibilidad">
-            <option value="">Seleccione...</option>
+            <option value="">Elige...</option>
             <option *ngFor="let d of disponibilidadOpc" [value]="d">{{ d }}</option>
           </select>
-          <small class="ayuda">Se propone solo según el anticipo; puedes cambiarlo.</small>
+          <small class="ayuda">Se ajusta solo según el anticipo y verás un aviso cuando cambie. Puedes cambiarlo.</small>
           <small class="msg" *ngIf="invalido('disponibilidad')">{{ mensaje('disponibilidad') }}</small>
         </div>
 
@@ -288,7 +303,7 @@
           <div>
             <dt><label for="f-descuento">Descuento</label></dt>
             <dd>
-              <input id="f-descuento" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+              <input id="f-descuento" type="text" appNumero="decimal" placeholder="0.00"
                      formControlName="descuento" [class.is-invalid]="invalido('descuento')">
             </dd>
           </div>
@@ -296,7 +311,7 @@
           <div *ngIf="requiereDomicilio">
             <dt><label for="f-envio">Costo de envío</label></dt>
             <dd>
-              <input id="f-envio" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+              <input id="f-envio" type="text" appNumero="decimal" placeholder="0.00"
                      formControlName="envio" [class.is-invalid]="invalido('envio')">
             </dd>
           </div>
@@ -315,7 +330,7 @@
             <dt><label for="f-anticipo">Anticipo / pagado</label></dt>
             <dd class="dd-multi">
               <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totales.total">Pagó todo</button>
-              <input id="f-anticipo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+              <input id="f-anticipo" type="text" appNumero="decimal" placeholder="0.00"
                      formControlName="anticipo" [class.is-invalid]="invalido('anticipo') || registroForm.hasError('anticipoMayor')">
             </dd>
           </div>
@@ -325,7 +340,9 @@
             <dd>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
         </dl>
+        <small class="ui-nota" *ngIf="avisoPago" role="status" aria-live="polite">{{ avisoPago }}</small>
         <small class="msg" *ngIf="registroForm.hasError('anticipoMayor')">El anticipo no puede ser mayor al total.</small>
+        <small class="msg" *ngIf="registroForm.hasError('estatusAnticipo') && !registroForm.hasError('anticipoMayor')">{{ mensajeEstatus }}</small>
         <small class="msg" *ngIf="invalido('descuento') || invalido('envio') || invalido('anticipo')">Los montos no pueden ser negativos.</small>
       </div>
     </div>
@@ -352,10 +369,41 @@
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
       <button type="button" class="btn btn-orden" (click)="imprimir()">Imprimir</button>
-      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
+      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir al panel</button>
     </div>
   </div>
 </form>
+
+<div class="modal-backdrop" *ngIf="revisando">
+  <div class="modal-card modal-revision" role="dialog" aria-modal="true" aria-labelledby="revision-titulo"
+       appDialogo (cerrar)="cerrarRevision()">
+    <h2 class="modal-title" id="revision-titulo">Revisa antes de guardar</h2>
+    <p class="revision-ayuda">Confirma que estos datos son correctos. Si algo está mal, elige "Corregir".</p>
+    <dl class="revision">
+      <div><dt>Cliente</dt><dd>{{ registroForm.get('nombre')?.value }}<span *ngIf="registroForm.get('empresa')?.value"> ({{ registroForm.get('empresa')?.value }})</span></dd></div>
+      <div><dt>Teléfono</dt><dd>{{ registroForm.get('telefono')?.value }}</dd></div>
+      <div><dt>Vendió</dt><dd>{{ nombreEmpleado(registroForm.get('vendedor')?.value) }}, sale de {{ registroForm.get('sucursalSalida')?.value }}</dd></div>
+      <div class="destacado"><dt>Entrega</dt><dd>{{ textoTipoEntrega }}, {{ fechaEntregaLarga }}</dd></div>
+      <div *ngIf="esSucursal"><dt>Recoge en</dt><dd>{{ registroForm.get('sucursalEntrega')?.value }}</dd></div>
+      <div *ngIf="requiereDomicilio"><dt>Dirección</dt><dd>{{ registroForm.get('direccion')?.value }}, {{ registroForm.get('colonia')?.value }}, {{ registroForm.get('ciudad')?.value }}, C.P. {{ registroForm.get('cp')?.value }}</dd></div>
+      <div><dt>Productos</dt><dd>
+        <span class="revision-linea" *ngFor="let p of productosCompletos">{{ p.cantidad }} × {{ p.descripcion }}</span>
+      </dd></div>
+      <div><dt>Forma de pago</dt><dd>{{ registroForm.get('formaPago')?.value }}</dd></div>
+      <div class="destacado"><dt>Total a pagar</dt><dd>{{ totales.total | currency:'MXN':'symbol-narrow' }}</dd></div>
+      <div><dt>Anticipo / pagado</dt><dd>{{ totales.anticipo | currency:'MXN':'symbol-narrow' }} ({{ registroForm.get('disponibilidad')?.value }})</dd></div>
+      <div class="destacado"><dt>Saldo por cobrar</dt><dd>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</dd></div>
+    </dl>
+    <p class="ui-nota ui-nota--aviso" *ngIf="avisoFechaEntrega">{{ avisoFechaEntrega }}</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" (click)="cerrarRevision()" [disabled]="guardando()">Corregir</button>
+      <button type="button" class="btn-save" (click)="confirmarGuardar()" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Sí, guardar' }}
+      </button>
+    </div>
+  </div>
+</div>
+
 <app-delivery-pdf
   [datos]="pdfDatos"
   [empleados]="listaEmpleados"

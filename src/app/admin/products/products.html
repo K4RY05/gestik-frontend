@@ -14,8 +14,8 @@
 
       <div>
         <span class="welcome-tag">Administración</span>
-        <h1 class="welcome-title">Catálogo de Productos</h1>
-        <p class="welcome-subtitle">Administra los insumos, materiales y precios registrados en el sistema</p>
+        <h1 class="welcome-title">Catálogo de productos</h1>
+        <p class="welcome-subtitle">Agrega o corrige los materiales, productos y precios que se usan en los folios.</p>
       </div>
     </div>
 
@@ -24,7 +24,7 @@
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
-      <span>Nuevo Producto</span>
+      <span>Nuevo producto</span>
     </button>
   </header>
 
@@ -32,7 +32,7 @@
   <section class="stats-cards-wrapper">
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">Total Productos</span>
+        <span class="stat-label">Total de productos</span>
         <h2 class="stat-number">{{ productosList.length }}</h2>
       </div>
       <div class="stat-icon-wrapper blue-theme">
@@ -46,7 +46,7 @@
 
     <div class="stat-card">
       <div class="stat-info">
-        <span class="stat-label">Productos Activos</span>
+        <span class="stat-label">Productos activos</span>
         <h2 class="stat-number">{{ countActivos }}</h2>
       </div>
       <div class="stat-icon-wrapper orange-theme">
@@ -78,7 +78,7 @@
   <div class="table-section-card">
     <div class="table-header-content">
       <div class="table-title-box">
-        <h2 class="table-section-title">Listado de Artículos</h2>
+        <h2 class="table-section-title">Listado de productos</h2>
         <span class="table-counter">{{ filteredProductos.length }} registros</span>
       </div>
 
@@ -89,12 +89,13 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input 
-            type="text" 
-            class="filter-input search-input" 
-            [(ngModel)]="searchTerm" 
+          <input
+            type="text"
+            class="filter-input search-input"
+            [(ngModel)]="searchTerm"
             (ngModelChange)="onFilterChange()"
-            placeholder="Buscar por ID, nombre o categoría..." 
+            placeholder="Buscar por ID, nombre o categoría"
+            aria-label="Buscar producto por ID, nombre o categoría"
           />
           @if (searchTerm.trim().length > 0) {
             <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Borrar lo escrito en la búsqueda">
@@ -107,15 +108,15 @@
           }
         </div>
 
-        <select class="filter-input filter-select" [(ngModel)]="selectedCategoriaId" (ngModelChange)="onFilterChange()">
-          <option value="">Todas las Categorías</option>
+        <select class="filter-input filter-select" [(ngModel)]="selectedCategoriaId" (ngModelChange)="onFilterChange()" aria-label="Filtrar por categoría">
+          <option value="">Todas las categorías</option>
           @for (cat of categorias; track cat.id_categoria) {
             <option [value]="cat.id_categoria">{{ cat.nombre }}</option>
           }
         </select>
 
-        <select class="filter-input filter-select" [(ngModel)]="selectedEstado" (ngModelChange)="onFilterChange()">
-          <option value="">Todos los Estados</option>
+        <select class="filter-input filter-select" [(ngModel)]="selectedEstado" (ngModelChange)="onFilterChange()" aria-label="Filtrar por estatus">
+          <option value="">Todos los estatus</option>
           <option value="true">Activos</option>
           <option value="false">Inactivos</option>
         </select>
@@ -136,7 +137,7 @@
             <th>ID</th>
             <th>Producto</th>
             <th>Categoría</th>
-            <th>Precio Unitario</th>
+            <th>Precio por pieza</th>
             <th>Estatus</th>
             <th class="text-center">Acciones</th>
           </tr>
@@ -163,10 +164,10 @@
               <td class="text-center">
                 <div class="actions-cell">
                   <!-- Botón Editar -->
-                  <button 
-                    type="button" 
-                    class="action-btn edit-btn" 
-                    (click)="openEditModal(prod)" 
+                  <button
+                    type="button"
+                    class="action-btn edit-btn"
+                    (click)="openEditModal(prod)"
                     [attr.aria-label]="'Editar ' + prod.nombre"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -177,12 +178,12 @@
                   </button>
 
                   <!-- Botón Activar / Desactivar -->
-                  <button 
-                    type="button" 
-                    class="action-btn" 
+                  <button
+                    type="button"
+                    class="action-btn"
                     [class.toggle-off]="prod.activo_producto"
                     [class.toggle-on]="!prod.activo_producto"
-                    (click)="toggleEstado(prod)" 
+                    (click)="toggleEstado(prod)"
                     [attr.aria-label]="(prod.activo_producto ? 'Desactivar ' : 'Activar ') + prod.nombre"
                   >
                     @if (prod.activo_producto) {
@@ -200,10 +201,10 @@
                   </button>
 
                   <!-- Botón Eliminar -->
-                  <button 
-                    type="button" 
-                    class="action-btn delete-btn" 
-                    (click)="openDeleteModal(prod)" 
+                  <button
+                    type="button"
+                    class="action-btn delete-btn"
+                    (click)="openDeleteModal(prod)"
                     [attr.aria-label]="'Eliminar ' + prod.nombre"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -233,20 +234,20 @@
           Mostrando <strong>{{ paginatedProductos.length }}</strong> de <strong>{{ filteredProductos.length }}</strong> productos
         </span>
         <div class="pagination-buttons">
-          <button 
-            type="button" 
-            class="page-nav-btn" 
-            [disabled]="currentPage === 1" 
+          <button
+            type="button"
+            class="page-nav-btn"
+            [disabled]="currentPage === 1"
             (click)="goToPage(currentPage - 1)"
             aria-label="Página anterior"
           >
             ‹ Anterior
           </button>
           <span class="page-current">{{ currentPage }} / {{ totalPages }}</span>
-          <button 
-            type="button" 
-            class="page-nav-btn" 
-            [disabled]="currentPage >= totalPages" 
+          <button
+            type="button"
+            class="page-nav-btn"
+            [disabled]="currentPage >= totalPages"
             (click)="goToPage(currentPage + 1)"
             aria-label="Página siguiente"
           >
@@ -260,33 +261,23 @@
   <!-- MODAL DE ALTA Y EDICIÓN (Figma Match) -->
   @if (isModalOpen) {
     <div class="modal-backdrop">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo">
-        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar Producto' : 'Registrar Producto' }}</h2>
-        
-        <div class="modal-info-row">
-          <div>
-            <span class="info-label">{{ isEditing ? 'ID Artículo:' : 'Módulo:' }}</span>
-            <span class="info-value">{{ isEditing ? '#' + currentProducto.id_producto : 'Inventario / Catálogo' }}</span>
-          </div>
-          <div>
-            <span class="info-label">Destino:</span>
-            <span class="info-value">Órdenes de Servicio</span>
-          </div>
-        </div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo"
+           appDialogo (cerrar)="closeModal()">
+        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar producto' : 'Registrar producto' }}</h2>
 
-        <form class="modal-form" (submit)="saveProduct($event)">
+        <form class="modal-form" #formProd="ngForm" (ngSubmit)="saveProduct(formProd)" novalidate>
           <!-- Nombre del producto -->
           <div>
-            <label class="input-label" for="prodName">Nombre del Producto *</label>
-            <input 
-              type="text" 
-              id="prodName" 
-              class="modal-input-field" 
-              [(ngModel)]="currentProducto.nombre" 
-              name="nombre" 
-              maxlength="100" 
-              placeholder="Ej. Cable UTP Cat 6 Bobina 305m" 
-              required 
+            <label class="input-label" for="prodName">Nombre del producto *</label>
+            <input
+              type="text"
+              id="prodName"
+              class="modal-input-field"
+              [(ngModel)]="currentProducto.nombre"
+              name="nombre"
+              maxlength="100"
+              placeholder="Ej. Cable UTP Cat 6 Bobina 305m"
+              required
               autocomplete="off"
               #campoNombre="ngModel"
             />
@@ -298,11 +289,11 @@
           <!-- Categoría (FK) -->
           <div>
             <label class="input-label" for="prodCat">Categoría *</label>
-            <select 
-              id="prodCat" 
-              class="modal-input-field" 
-              [(ngModel)]="currentProducto.id_categoria" 
-              name="id_categoria" 
+            <select
+              id="prodCat"
+              class="modal-input-field"
+              [(ngModel)]="currentProducto.id_categoria"
+              name="id_categoria"
               required
             >
               @for (cat of categorias; track cat.id_categoria) {
@@ -313,17 +304,16 @@
 
           <!-- Precio Unitario -->
           <div>
-            <label class="input-label" for="prodPrice">Precio Unitario ($) *</label>
-            <input 
-              type="number" 
-              id="prodPrice" 
-              class="modal-input-field" 
-              step="0.01" 
-              min="0.01" 
-              [(ngModel)]="currentProducto.precio" 
-              name="precio" 
-              placeholder="0.00" 
-              required 
+            <label class="input-label" for="prodPrice">Precio por pieza ($) *</label>
+            <input
+              type="text"
+              appNumero="decimal"
+              id="prodPrice"
+              class="modal-input-field"
+              [(ngModel)]="currentProducto.precio"
+              name="precio"
+              placeholder="0.00"
+              required
               #campoPrecio="ngModel"
             />
             @if (campoPrecio.touched && !(currentProducto.precio > 0)) {
@@ -333,24 +323,22 @@
 
           <!-- Estado -->
           <div>
-            <label class="input-label" for="prodStatus">Estado del Producto</label>
-            <select 
-              id="prodStatus" 
-              class="modal-input-field" 
-              [(ngModel)]="currentProducto.activo_producto" 
+            <label class="input-label" for="prodStatus">Estatus del producto</label>
+            <select
+              id="prodStatus"
+              class="modal-input-field"
+              [(ngModel)]="currentProducto.activo_producto"
               name="activo_producto"
             >
-              <option [ngValue]="true">Activo</option>
-              <option [ngValue]="false">Inactivo</option>
+              <option [ngValue]="true">Activo (aparece al capturar folios)</option>
+              <option [ngValue]="false">Inactivo (no aparece al capturar folios)</option>
             </select>
           </div>
 
           <div class="modal-actions">
-            @if (!currentProducto.nombre.trim() || currentProducto.precio <= 0) {
-              <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Para guardar, llena los campos marcados con *</small>
-            }
+            <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Los datos con * son obligatorios.</small>
             <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="guardando()">Cancelar</button>
-            <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="guardando() || !currentProducto.nombre.trim() || currentProducto.precio <= 0">
+            <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="guardando()">
               {{ guardando() ? (isEditing ? 'Actualizando…' : 'Guardando…') : (isEditing ? 'Actualizar' : 'Guardar') }}
             </button>
           </div>
@@ -362,7 +350,8 @@
   <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN -->
   @if (isDeleteModalOpen && productToDelete) {
     <div class="modal-backdrop">
-      <div class="modal-card modal-delete-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-borrar-titulo">
+      <div class="modal-card modal-delete-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-borrar-titulo"
+           appDialogo (cerrar)="closeDeleteModal()">
         <div class="delete-icon-badge" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28">
             <polyline points="3 6 5 6 21 6"></polyline>
@@ -373,7 +362,7 @@
         </div>
         <h2 class="modal-title text-center" id="modal-borrar-titulo">¿Eliminar producto?</h2>
         <p class="modal-delete-desc text-center">
-          ¿Estás seguro de que deseas eliminar <strong>"{{ productToDelete.nombre }}"</strong>? 
+          ¿Estás seguro de que deseas eliminar <strong>"{{ productToDelete.nombre }}"</strong>?
           Esta acción no se puede deshacer.
         </p>
 

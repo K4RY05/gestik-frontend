@@ -231,3 +231,25 @@
   .nav-center { order: 3; flex: 1 1 100%; display: flex; justify-content: center; }
   .username { max-width: 14ch; }
 }
+
+/* Botón "Inicio": regresa al panel principal desde cualquier pantalla */
+.nav-left { display: flex; align-items: center; gap: 1rem; }
+.nav-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--g-touch);
+  padding: 0 1rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--g-radius-sm);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nav-home:hover { background: rgba(255, 255, 255, 0.24); }
+@media (max-width: 600px) {
+  .nav-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .nav-home { padding: 0 0.7rem; }
+}

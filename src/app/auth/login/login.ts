@@ -15,12 +15,20 @@ export class Login {
   hidePassword = true;
   /** true mientras se envían los datos: el botón muestra "Entrando…". */
   readonly enviando = signal(false);
+  /** Mensaje cuando el usuario o la contraseña no son correctos. */
+  readonly errorAcceso = signal('');
+  /** true si el teclado tiene activadas las mayúsculas mientras escribe la contraseña. */
+  readonly mayusculas = signal(false);
 
   constructor(private fb: FormBuilder) {
     this.loginForm = this.fb.group({
       username: ['', Validators.required],
       password: ['', Validators.required]
     });
+  }
+
+  revisarMayusculas(ev: KeyboardEvent): void {
+    if (typeof ev.getModifierState === 'function') this.mayusculas.set(ev.getModifierState('CapsLock'));
   }
 
   togglePasswordVisibility() {
@@ -35,10 +43,12 @@ export class Login {
 
   async onSubmit() {
     if (this.enviando()) return;
+    this.errorAcceso.set('');
     if (this.loginForm.valid) {
       this.enviando.set(true);
       console.log('Formulario enviado:', this.loginForm.value);
-      // Aquí iría la llamada a tu servicio de autenticación
+      // Aquí iría la llamada a tu servicio de autenticación.
+      // Si responde que los datos no son correctos, llamar a this.avisarDatosIncorrectos().
       await esperarRespuesta();
       this.enviando.set(false);
     } else {
@@ -48,5 +58,12 @@ export class Login {
       document.getElementById(primero)?.focus();
       console.log('Formulario inválido');
     }
+  }
+
+  /** Mensaje claro cuando el usuario o la contraseña no coinciden. Borra la contraseña y lleva el cursor ahí. */
+  avisarDatosIncorrectos(): void {
+    this.errorAcceso.set('El usuario o la contraseña no son correctos. Revisa que estén bien escritos y que no tengas activadas las mayúsculas.');
+    this.loginForm.get('password')?.reset('');
+    document.getElementById('password')?.focus();
   }
 }

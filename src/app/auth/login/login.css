@@ -204,3 +204,21 @@
   .login-card { width: 100%; min-height: 0; padding: 36px 24px; }
   .login-title { font-size: 30px; }
 }
+
+/* Aviso de mayúsculas activadas: ámbar, no es un error */
+.form-msg--aviso { background: #fff7ed; color: #9a3412; }
+
+/* Usuario o contraseña incorrectos */
+.login-error {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 6px solid #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Ayuda para quien no recuerda sus datos */
+.login-ayuda { margin: 0; color: #dbe7f8; font-size: 16px; line-height: 1.4; }

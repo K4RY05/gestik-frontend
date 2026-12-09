@@ -21,6 +21,12 @@
     </div>
   </header>
 
+  <div class="ui-nota borrador" *ngIf="borradorPendiente" role="status">
+    <span>Tienes un registro sin guardar del {{ fechaBorrador }}. ¿Quieres recuperarlo?</span>
+    <button type="button" class="primario" (click)="recuperarBorrador()">Recuperar captura</button>
+    <button type="button" (click)="descartarBorrador()">Empezar de cero</button>
+  </div>
+
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">Registro guardado correctamente.</div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
@@ -54,7 +60,7 @@
         <div class="field" [class.is-invalid]="invalido('empleadoResponsable')" [class.is-valid]="valido('empleadoResponsable')">
           <label for="f-empleadoResponsable">Empleado responsable <b class="req">*</b></label>
           <select id="f-empleadoResponsable" formControlName="empleadoResponsable">
-            <option value="">Seleccione...</option>
+            <option value="">Elige...</option>
             <option *ngFor="let emp of listaEmpleados" [value]="emp.id">{{ emp.nombre }}</option>
           </select>
           <small class="msg" *ngIf="invalido('empleadoResponsable')">{{ mensaje('empleadoResponsable') }}</small>
@@ -62,14 +68,17 @@
 
         <div class="field" [class.is-invalid]="invalido('fechaInstalacion')" [class.is-valid]="valido('fechaInstalacion')">
           <label for="f-fechaInstalacion">Fecha de instalación <b class="req">*</b></label>
-          <input id="f-fechaInstalacion" type="date" formControlName="fechaInstalacion" [min]="hoy">
+          <input id="f-fechaInstalacion" type="date" formControlName="fechaInstalacion" [min]="hoy"
+                 aria-describedby="f-fechaInstalacion-larga">
+          <small class="ui-fecha-larga" id="f-fechaInstalacion-larga" *ngIf="fechaInstalacionLarga">{{ fechaInstalacionLarga }}</small>
+          <small class="ui-nota ui-nota--aviso" *ngIf="avisoFechaInstalacion" role="status">{{ avisoFechaInstalacion }}</small>
           <small class="msg" *ngIf="invalido('fechaInstalacion')">{{ mensaje('fechaInstalacion') }}</small>
         </div>
 
         <div class="field" [class.is-invalid]="invalido('horaInstalacion')" [class.is-valid]="valido('horaInstalacion')">
           <label for="f-horaInstalacion">Hora de instalación <b class="req">*</b></label>
           <select id="f-horaInstalacion" formControlName="horaInstalacion">
-            <option value="">Seleccione...</option>
+            <option value="">Elige...</option>
             <option *ngFor="let h of horas" [value]="h.v">{{ h.t }}</option>
           </select>
           <small class="msg" *ngIf="invalido('horaInstalacion')">{{ mensaje('horaInstalacion') }}</small>
@@ -82,7 +91,7 @@
               <input type="radio" name="estatus" formControlName="estatus" [value]="e"><span>{{ e }}</span>
             </label>
           </div>
-          <small class="ayuda">Va ligado al anticipo (en Cierre): Pagado lo iguala al total, Sin pagar lo quita.</small>
+          <small class="ayuda">Va ligado al anticipo (en Cierre): "Pagado" lo iguala al total y "Sin pagar" lo borra. Verás un aviso cuando cambie.</small>
           <small class="msg" *ngIf="invalido('estatus')">Elige un estatus</small>
         </div>
       </div>
@@ -113,9 +122,16 @@
           <small class="msg" *ngIf="invalido('telefono')">{{ mensaje('telefono') }}</small>
         </div>
 
+        <div class="ui-nota span-2" *ngIf="clienteEncontrado as c" role="status">
+          <span>Este teléfono ya está registrado con <b>{{ c.nombre }}</b>. ¿Usar sus datos?</span>
+          <button type="button" class="primario" (click)="usarCliente()">Usar sus datos</button>
+          <button type="button" (click)="ignorarCliente()">No, es otro cliente</button>
+        </div>
+
         <div class="field" [class.is-invalid]="invalido('colonia')" [class.is-valid]="valido('colonia')">
           <label for="f-colonia">Colonia <b class="req">*</b></label>
-          <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off">
+          <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off" list="lista-colonias">
+          <datalist id="lista-colonias"><option *ngFor="let c of datosCP?.colonias ?? []" [value]="c"></option></datalist>
           <small class="msg" *ngIf="invalido('colonia')">{{ mensaje('colonia') }}</small>
         </div>
 
@@ -158,13 +174,18 @@
       Captura al menos un servicio, material o soporte con importe.
     </p>
 
+    <p class="ayuda">Una fila por pantalla. Escribe el precio solo en el tipo de instalación que lleva.</p>
     <div class="tabla-wrap">
       <table class="tabla">
         <thead>
           <tr>
-            <th>Tamaño pantallas</th><th class="num">Muro firme</th><th class="num">Plafón falso</th>
+            <th rowspan="2">Tamaño de pantalla</th>
+            <th colspan="4" class="grupo">Precio por tipo de instalación</th>
+            <th rowspan="2" class="num w-total">Total</th><th rowspan="2"><span class="sr-only">Quitar</span></th>
+          </tr>
+          <tr>
+            <th class="num">Muro firme</th><th class="num">Plafón falso</th>
             <th class="num">Techo</th><th class="num">Desmontaje</th>
-            <th class="num w-total">Totales</th><th></th>
           </tr>
         </thead>
         <tbody formArrayName="datosServicio">
@@ -172,17 +193,17 @@
             <td data-label="Tamaño">
               <select [id]="'svc-' + i + '-tamanoPantallas'" formControlName="tamanoPantallas"
                       [class.is-invalid]="celdaInvalida(fila, 'tamanoPantallas')">
-                <option value="">Seleccione...</option>
+                <option value="">Elige...</option>
                 <option value="32-43">32" - 43"</option>
                 <option value="49-55">49" - 55"</option>
                 <option value="65-75">65" - 75"</option>
                 <option value="85+">85"+</option>
               </select>
             </td>
-            <td data-label="Muro firme"><input [id]="'svc-' + i + '-muroFirme'" type="number" inputmode="decimal" min="0" placeholder="0" formControlName="muroFirme" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
-            <td data-label="Plafón falso"><input type="number" inputmode="decimal" min="0" placeholder="0" formControlName="plafonFalso" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
-            <td data-label="Techo"><input type="number" inputmode="decimal" min="0" placeholder="0" formControlName="techo" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
-            <td data-label="Desmontaje"><input type="number" inputmode="decimal" min="0" placeholder="0" formControlName="desmontaje" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
+            <td data-label="Muro firme"><input [id]="'svc-' + i + '-muroFirme'" type="text" appNumero="decimal" placeholder="0" formControlName="muroFirme" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
+            <td data-label="Plafón falso"><input type="text" appNumero="decimal" placeholder="0" formControlName="plafonFalso" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
+            <td data-label="Techo"><input type="text" appNumero="decimal" placeholder="0" formControlName="techo" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
+            <td data-label="Desmontaje"><input type="text" appNumero="decimal" placeholder="0" formControlName="desmontaje" [class.is-invalid]="celdaInvalida(fila, 'monto')"></td>
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaServicio(i)"
@@ -216,9 +237,9 @@
         </thead>
         <tbody formArrayName="materiales">
           <tr *ngFor="let fila of materiales.controls; let i = index" [formGroupName]="i">
-            <td data-label="Cantidad"><input [id]="'mat-' + i + '-cantidad'" type="number" inputmode="numeric" min="0" placeholder="0" formControlName="cantidad" [class.is-invalid]="celdaInvalida(fila, 'cantidad')"></td>
+            <td data-label="Cantidad"><input [id]="'mat-' + i + '-cantidad'" type="text" appNumero="entero" placeholder="0" formControlName="cantidad" [class.is-invalid]="celdaInvalida(fila, 'cantidad')"></td>
             <td data-label="Descripción"><input [id]="'mat-' + i + '-descripcion'" type="text" list="lista-materiales" formControlName="descripcion" autocomplete="off" placeholder="Escribe o elige..." [class.is-invalid]="celdaInvalida(fila, 'descripcion')"></td>
-            <td data-label="Precio unitario"><input [id]="'mat-' + i + '-precioUnitario'" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" formControlName="precioUnitario" [class.is-invalid]="celdaInvalida(fila, 'precioUnitario')"></td>
+            <td data-label="Precio unitario"><input [id]="'mat-' + i + '-precioUnitario'" type="text" appNumero="decimal" placeholder="0.00" formControlName="precioUnitario" [class.is-invalid]="celdaInvalida(fila, 'precioUnitario')"></td>
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaMaterial(i)"
@@ -245,7 +266,7 @@
     <div class="field field-disp">
       <label for="f-disponibilidad">Disponibilidad</label>
       <select id="f-disponibilidad" formControlName="disponibilidad">
-        <option value="">Seleccione...</option>
+        <option value="">Elige...</option>
         <option *ngFor="let d of disponibilidadOpc" [value]="d">{{ d }}</option>
       </select>
     </div>
@@ -256,10 +277,10 @@
         </thead>
         <tbody formArrayName="soportes">
           <tr *ngFor="let fila of soportes.controls; let i = index" [formGroupName]="i">
-            <td data-label="Cantidad"><input [id]="'sop-' + i + '-cantidad'" type="number" inputmode="numeric" min="0" placeholder="0" formControlName="cantidad" [class.is-invalid]="celdaInvalida(fila, 'cantidad')"></td>
+            <td data-label="Cantidad"><input [id]="'sop-' + i + '-cantidad'" type="text" appNumero="entero" placeholder="0" formControlName="cantidad" [class.is-invalid]="celdaInvalida(fila, 'cantidad')"></td>
             <td data-label="Soporte">
               <select [id]="'sop-' + i + '-descripcion'" formControlName="descripcion" [class.is-invalid]="celdaInvalida(fila, 'descripcion')">
-                <option value="">Seleccione soporte...</option>
+                <option value="">Elige un soporte...</option>
                 <option value="Fijo">Soporte fijo</option>
                 <option value="Inclinable">Soporte inclinable</option>
                 <option value="Articulado">Soporte articulado de brazo</option>
@@ -267,7 +288,7 @@
                 <option value="Techo">Soporte de techo</option>
               </select>
             </td>
-            <td data-label="Precio unitario"><input [id]="'sop-' + i + '-precioUnitario'" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" formControlName="precioUnitario" [class.is-invalid]="celdaInvalida(fila, 'precioUnitario')"></td>
+            <td data-label="Precio unitario"><input [id]="'sop-' + i + '-precioUnitario'" type="text" appNumero="decimal" placeholder="0.00" formControlName="precioUnitario" [class.is-invalid]="celdaInvalida(fila, 'precioUnitario')"></td>
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaSoporte(i)"
@@ -306,7 +327,7 @@
             <div class="instalador" *ngFor="let control of instaladores.controls; let i = index"
                  [class.is-invalid]="invalidoCtrl(control)">
               <select [id]="'f-instalador-' + i" [formControlName]="i">
-                <option value="">Seleccione instalador...</option>
+                <option value="">Elige un instalador...</option>
                 <option *ngFor="let emp of listaEmpleados" [value]="emp.id">{{ emp.nombre }}</option>
               </select>
               <button type="button" class="btn-quitar" (click)="removeInstalador(i)"
@@ -338,7 +359,7 @@
             <dt><label for="f-anticipo">Anticipo / pagado</label></dt>
             <dd class="dd-multi">
               <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totalPagar">Pagó todo</button>
-              <input id="f-anticipo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+              <input id="f-anticipo" type="text" appNumero="decimal" step="0.01" placeholder="0.00"
                      formControlName="anticipo"
                      [class.is-invalid]="invalido('anticipo') || registroForm.hasError('anticipoMayor') || registroForm.hasError('estatusAnticipo')">
             </dd>
@@ -346,6 +367,7 @@
 
           <div class="resumen-saldo"><dt>Saldo por cobrar</dt><dd>{{ saldo | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
         </dl>
+        <small class="ui-nota" *ngIf="avisoPago" role="status" aria-live="polite">{{ avisoPago }}</small>
         <small class="msg" *ngIf="registroForm.hasError('anticipoMayor')">El anticipo no puede ser mayor al total.</small>
         <small class="msg" *ngIf="registroForm.hasError('estatusAnticipo') && !registroForm.hasError('anticipoMayor')">{{ mensajeEstatus }}</small>
         <small class="msg" *ngIf="invalido('anticipo')">{{ mensaje('anticipo') }}</small>
@@ -378,10 +400,37 @@
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
       <button type="button" class="btn btn-orden" (click)="abrirPdf()">Orden de servicio</button>
-      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
+      <button type="button" class="btn btn-salir" (click)="goToMain()">Salir al panel</button>
     </div>
   </div>
 </form>
+
+<div class="modal-backdrop" *ngIf="revisando">
+  <div class="modal-card modal-revision" role="dialog" aria-modal="true" aria-labelledby="revision-titulo"
+       appDialogo (cerrar)="cerrarRevision()">
+    <h2 class="modal-title" id="revision-titulo">Revisa antes de guardar</h2>
+    <p class="revision-ayuda">Confirma que estos datos son correctos. Si algo está mal, elige "Corregir".</p>
+    <dl class="revision">
+      <div><dt>Cliente</dt><dd>{{ registroForm.get('nombre')?.value }}<span *ngIf="registroForm.get('empresa')?.value"> ({{ registroForm.get('empresa')?.value }})</span></dd></div>
+      <div><dt>Teléfono</dt><dd>{{ registroForm.get('telefono')?.value }}</dd></div>
+      <div><dt>Dirección</dt><dd>{{ registroForm.get('direccion')?.value }}, {{ registroForm.get('colonia')?.value }}, {{ registroForm.get('ciudad')?.value }}, C.P. {{ registroForm.get('cp')?.value }}</dd></div>
+      <div class="destacado"><dt>Instalación</dt><dd>{{ fechaInstalacionLarga }}, {{ horaTexto(registroForm.get('horaInstalacion')?.value) }}</dd></div>
+      <div><dt>Instalador(es)</dt><dd>{{ nombresInstaladores }}</dd></div>
+      <div><dt>Forma de pago</dt><dd>{{ registroForm.get('formaPago')?.value }}</dd></div>
+      <div class="destacado"><dt>Total a pagar</dt><dd>{{ totalPagar | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
+      <div><dt>Anticipo / pagado</dt><dd>{{ totales.anticipo | currency:'MXN':'symbol-narrow':'1.2-2' }} ({{ registroForm.get('estatus')?.value }})</dd></div>
+      <div class="destacado"><dt>Saldo por cobrar</dt><dd>{{ saldo | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
+    </dl>
+    <p class="ui-nota ui-nota--aviso" *ngIf="avisoFechaInstalacion">{{ avisoFechaInstalacion }}</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" (click)="cerrarRevision()" [disabled]="guardando()">Corregir</button>
+      <button type="button" class="btn-save" (click)="confirmarGuardar()" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Sí, guardar' }}
+      </button>
+    </div>
+  </div>
+</div>
+
 <app-form-seller-pdf
   [datos]="datosPdf"
   [autoDescargar]="true"

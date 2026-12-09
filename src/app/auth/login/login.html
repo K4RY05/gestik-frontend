@@ -4,11 +4,13 @@
     <div class="login-content">
       
       <!-- Títulos -->
-      <h1 class="login-title">Bienvenido de Vuelta</h1>
-      <p class="login-subtitle">Ingresa tus credenciales para acceder</p>
+      <h1 class="login-title">Gestik</h1>
+      <p class="login-subtitle">Escribe tu usuario y tu contraseña para entrar.</p>
 
       <!-- Formulario -->
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form" novalidate>
+
+        <div class="login-error" *ngIf="errorAcceso()" role="alert">{{ errorAcceso() }}</div>
         
         <!-- Campo Usuario -->
         <div class="form-group" [class.is-invalid]="invalido('username')">
@@ -40,7 +42,10 @@
               autocomplete="current-password"
               required
               [attr.aria-invalid]="invalido('password')"
-              aria-describedby="password-msg"
+              [attr.aria-describedby]="mayusculas() ? 'password-msg password-mayus' : 'password-msg'"
+              (keydown)="revisarMayusculas($event)"
+              (keyup)="revisarMayusculas($event)"
+              (blur)="mayusculas.set(false)"
             />
             <!-- Icono SVG del ojo -->
             <button 
@@ -65,13 +70,16 @@
               <span>{{ hidePassword ? 'Ver' : 'Ocultar' }}</span>
             </button>
           </div>
+          <small class="form-msg form-msg--aviso" id="password-mayus" *ngIf="mayusculas()">Tienes activadas las mayúsculas (Bloq Mayús).</small>
           <small class="form-msg" id="password-msg" *ngIf="invalido('password')">Escribe tu contraseña para poder entrar.</small>
         </div>
 
         <!-- Botón Iniciar Sesión -->
         <button type="submit" class="submit-button" [class.is-loading]="enviando()" [attr.aria-busy]="enviando()">
-          {{ enviando() ? 'Entrando…' : 'Iniciar Sesión' }}
+          {{ enviando() ? 'Entrando…' : 'Entrar' }}
         </button>
+
+        <p class="login-ayuda">¿Olvidaste tu usuario o contraseña? Pídeselos al administrador de tu sucursal.</p>
 
       </form>
     </div>

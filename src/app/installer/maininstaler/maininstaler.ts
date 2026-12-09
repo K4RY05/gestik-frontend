@@ -6,6 +6,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf'; // ajusta la ruta
 import { statusTone } from '../../shared/ui/status';
 import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
+import { Dialogo } from '../../shared/ui/dialogo';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
 
@@ -17,15 +18,23 @@ interface InstallationOrder {
 }
 
 @Component({
-  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
+  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf, Dialogo],
   selector: 'app-maininstaler',
   styleUrl: './maininstaler.css',
   templateUrl: './maininstaler.html',
 })
 export class Maininstaler implements OnInit {
   userName: string = 'User';
-  unassignedTicketsCount: number = 1000;
-  assignedTicketsCount: number = 1000;
+
+  /** Folios que todavía no tienen ticket de caja capturado. */
+  get sinTicketCount(): number {
+    return this.installationOrders.filter(o => o.status.toLowerCase() === 'sin ticket').length;
+  }
+
+  /** Folios asignados a esta sucursal. */
+  get asignadosCount(): number {
+    return this.installationOrders.length;
+  }
 
   installationOrders: InstallationOrder[] = [];
   readonly tono = statusTone;
@@ -80,8 +89,6 @@ export class Maininstaler implements OnInit {
   fetchDashboardData(): void {
     // Simulating backend API call
     this.userName = 'X';
-    this.unassignedTicketsCount = 1000;
-    this.assignedTicketsCount = 1000;
 
     this.empleados = [
       { id: 1, nombre: 'Carlos Ruiz' },
@@ -100,6 +107,7 @@ export class Maininstaler implements OnInit {
   }
 
   onCloseModal(): void {
+    if (this.guardando()) return;
     this.isModalOpen = false;
     this.selectedOrder = null;
   }
@@ -111,7 +119,13 @@ export class Maininstaler implements OnInit {
   }
 
   async onSaveTicket(): Promise<void> {
-    if (this.editForm.valid && this.selectedOrder && !this.guardando()) {
+    // Si falta el número, se marca el campo y se explica qué escribir
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      document.getElementById('ticketFolio')?.focus();
+      return;
+    }
+    if (this.selectedOrder && !this.guardando()) {
       const folio = this.selectedOrder.folio;
       const ticket = this.editForm.value.ticketFolio;
       this.guardando.set(true);

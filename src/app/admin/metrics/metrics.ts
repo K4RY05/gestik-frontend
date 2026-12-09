@@ -111,7 +111,7 @@ function crearDatos(): DatosDashboard {
     { id_producto: 9, nombre: 'Switch PoE 8 puertos', precio: 1650, id_categoria: 4 },
     { id_producto: 10, nombre: 'Instalación estándar', precio: 800, id_categoria: 5 },
   ];
-  const metodos: MetodoPago[] = ['Efectivo', 'Tarjeta Credito', 'Tarjeta Debito', 'Transferencia'].map((tipo, i) => ({ id_metodo: i + 1, tipo }));
+  const metodos: MetodoPago[] = ['Efectivo', 'Tarjeta de crédito', 'Tarjeta de débito', 'Transferencia'].map((tipo, i) => ({ id_metodo: i + 1, tipo }));
 
   const ordenes: Orden[] = [];
   const detalles: Detalle[] = [];

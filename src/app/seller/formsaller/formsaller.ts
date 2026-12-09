@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators,
@@ -11,6 +11,15 @@ import  { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { esperarRespuesta } from '../../shared/ui/espera';
 import { mensajeAmable } from '../../shared/ui/mensajes';
+import { Numero } from '../../shared/ui/numero';
+import { Dialogo } from '../../shared/ui/dialogo';
+import { ConfirmarService } from '../../shared/ui/confirmar/confirmar.service';
+import { ClientesService, ClienteConocido } from '../../shared/ui/clientes.service';
+import { buscarCP, DatosCP } from '../../shared/ui/codigos-postales';
+import { avisoFecha, fechaClara, fechaLarga } from '../../shared/ui/fecha-clara';
+import {
+  Borrador, ConCaptura, borrarBorrador, guardarBorrador, leerBorrador, restaurarFormulario
+} from '../../shared/ui/borrador';
 
 type Seccion = 'orden' | 'cliente' | 'conceptos' | 'cierre';
 
@@ -30,7 +39,10 @@ interface Totales {
 
 const n = (v: unknown): number => Number(v) || 0;
 const redondear = (x: number): number => Math.round(x * 100) / 100;
-const FILAS_INICIALES = 2;
+const FILAS_INICIALES = 1;
+const CLAVE_BORRADOR = 'borrador.servicio';
+const pesos = (x: number): string =>
+  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(x);
 
 // ==========================================
 // CÁLCULO DE TOTALES
@@ -114,11 +126,11 @@ function validarEstatus(f: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-formsaller',
   standalone: true,
-  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
+  imports: [CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf, Numero, Dialogo],
   styleUrl: './formsaller.css',
   templateUrl: './formsaller.html',
 })
-export class Formsaller implements OnInit {
+export class Formsaller implements OnInit, ConCaptura {
   registroForm!: FormGroup;
 
   intentoEnvio = false;
@@ -126,12 +138,28 @@ export class Formsaller implements OnInit {
   /** true mientras se guarda: el botón muestra "Guardando…" y no admite doble clic. */
   readonly guardando = signal(false);
   private readonly toast = inject(ToastService);
+  private readonly confirmar = inject(ConfirmarService);
+  private readonly clientes = inject(ClientesService);
+
+  /** Ventana de revisión antes de guardar. */
+  revisando = false;
+  /** Borrador encontrado al entrar (captura anterior que no se guardó). */
+  borradorPendiente: Borrador | null = null;
+  /** Aviso de un cambio automático entre estatus de pago y anticipo. */
+  avisoPago = '';
+  /** Cliente ya registrado con el teléfono capturado. */
+  clienteEncontrado: ClienteConocido | null = null;
+  private telefonoIgnorado = '';
+  /** Datos del código postal capturado (colonias sugeridas). */
+  datosCP: DatosCP | null = null;
+  private temporizadorBorrador: ReturnType<typeof setTimeout> | null = null;
+
   faltantes: Pendiente[] = [];
   progreso = 0;
   totales: Totales = calcularTotales({});
 
   readonly hoy = this.fechaISO();
-    verPdf = false;
+  verPdf = false;
   datosPdf: any = null;
 
 abrirPdf(): void {
@@ -157,7 +185,7 @@ abrirPdf(): void {
   readonly horas = this.generarHoras(9 * 60 + 30, 18 * 60, 30); 
   readonly estatusOpc = ['Pagado', 'Falta por pagar', 'Sin pagar'];
   readonly disponibilidadOpc = ['Llevar y cobrar soporte', 'Llevar soporte', 'Cliente cuenta con soporte'];
-  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta Credito', 'Tarjeta Debito'];
+  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta de crédito', 'Tarjeta de débito'];
   readonly ivaOpc = [{ v: 16, t: '16%' }, { v: 0, t: 'Sin IVA' }];
 
   /** Sugerencias para la descripción de material (se puede escribir otra). EJEMPLOS: reemplazar por tu catálogo real. */
@@ -191,7 +219,7 @@ abrirPdf(): void {
   ngOnInit(): void {
     this.registroForm = this.fb.group({
       // Orden de servicio
-      folio: [{ value: '(New)', disabled: true }],
+      folio: [{ value: 'Nuevo', disabled: true }],
       fecha: [{ value: this.hoy, disabled: true }],
       medioContacto: ['', Validators.required],
       empleadoResponsable: ['', Validators.required],
@@ -227,11 +255,132 @@ abrirPdf(): void {
     }, { validators: [validarConceptos, validarAnticipo, validarEstatus] });
 
     // Estatus y anticipo van ligados en los dos sentidos
-    this.registroForm.get('estatus')!.valueChanges.subscribe(v => this.anticipoDesdeEstatus(v));
-    this.registroForm.get('anticipo')!.valueChanges.subscribe(v => this.estatusDesdeAnticipo(n(v)));
+    this.registroForm.get('estatus')!.valueChanges.subscribe(v => { this.avisoPago = ''; this.anticipoDesdeEstatus(v); });
+    this.registroForm.get('anticipo')!.valueChanges.subscribe(v => { this.avisoPago = ''; this.estatusDesdeAnticipo(n(v)); });
 
-    this.registroForm.valueChanges.subscribe(() => this.recalcular());
+    this.registroForm.get('telefono')!.valueChanges.subscribe(v => this.revisarTelefono(v));
+    this.registroForm.get('cp')!.valueChanges.subscribe(v => this.revisarCP(v));
+
+    this.registroForm.valueChanges.subscribe(() => {
+      this.recalcular();
+      this.programarBorrador();
+    });
     this.recalcular();
+
+    this.borradorPendiente = leerBorrador(CLAVE_BORRADOR);
+  }
+
+  // ==========================================
+  // BORRADOR Y SALIDA SIN GUARDAR
+  // ==========================================
+  /** Guarda la captura en este equipo un momento después de cada cambio. */
+  private programarBorrador(): void {
+    if (!this.registroForm.dirty || this.guardadoOk) return;
+    if (this.temporizadorBorrador) clearTimeout(this.temporizadorBorrador);
+    this.temporizadorBorrador = setTimeout(() => this.guardarBorradorYa(), 600);
+  }
+
+  private guardarBorradorYa(): void {
+    if (this.temporizadorBorrador) clearTimeout(this.temporizadorBorrador);
+    this.temporizadorBorrador = null;
+    if (this.registroForm.dirty && !this.guardadoOk) guardarBorrador(CLAVE_BORRADOR, this.registroForm.getRawValue());
+  }
+
+  get fechaBorrador(): string {
+    const d = this.borradorPendiente ? new Date(this.borradorPendiente.fecha) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    const hora = d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    return `${fechaClara(d)} a las ${hora}`;
+  }
+
+  recuperarBorrador(): void {
+    const b = this.borradorPendiente;
+    if (!b) return;
+    const { folio, fecha, ...valor } = b.valor ?? {};
+    restaurarFormulario(this.registroForm, valor, {
+      datosServicio: () => this.crearFilaServicio(),
+      materiales: () => this.crearFilaMaterial(),
+      soportes: () => this.crearFilaSoporte(),
+      instaladores: () => this.fb.control('', Validators.required),
+    });
+    this.borradorPendiente = null;
+    this.recalcular();
+    this.avisoPago = '';
+    this.toast.info('Captura recuperada', 'Revisa los datos antes de guardar.');
+  }
+
+  descartarBorrador(): void {
+    borrarBorrador(CLAVE_BORRADOR);
+    this.borradorPendiente = null;
+  }
+
+  /** Lo usa la ruta antes de salir de la pantalla. */
+  puedeSalir(): boolean | Promise<boolean> {
+    if (!this.registroForm.dirty || this.guardadoOk) return true;
+    this.guardarBorradorYa();
+    return this.confirmar.preguntar({
+      titulo: '¿Salir sin guardar el registro?',
+      detalle: 'Lo que capturaste se queda como borrador en este equipo. Podrás recuperarlo cuando vuelvas a abrir el registro de servicio.',
+      si: 'Salir sin guardar',
+      no: 'Seguir capturando',
+    });
+  }
+
+  /** Avisa antes de cerrar o recargar la pestaña con una captura sin guardar. */
+  @HostListener('window:beforeunload', ['$event'])
+  antesDeCerrar(ev: BeforeUnloadEvent): void {
+    if (this.registroForm?.dirty && !this.guardadoOk) {
+      this.guardarBorradorYa();
+      ev.preventDefault();
+      ev.returnValue = '';
+    }
+  }
+
+  // ==========================================
+  // AYUDAS DE CAPTURA: CLIENTE, C.P. Y FECHAS
+  // ==========================================
+  private revisarTelefono(tel: string): void {
+    const c = this.clientes.buscarPorTelefono(tel);
+    const nombre = String(this.registroForm.get('nombre')?.value ?? '').trim().toLowerCase();
+    this.clienteEncontrado = c && tel !== this.telefonoIgnorado && c.nombre.trim().toLowerCase() !== nombre ? c : null;
+  }
+
+  usarCliente(): void {
+    const c = this.clienteEncontrado;
+    if (!c) return;
+    const { telefono, ...datos } = c;
+    this.registroForm.patchValue(datos);
+    this.clienteEncontrado = null;
+    this.toast.info('Datos del cliente cargados', 'Revisa que la dirección siga siendo la misma.');
+  }
+
+  ignorarCliente(): void {
+    this.telefonoIgnorado = this.registroForm.get('telefono')?.value ?? '';
+    this.clienteEncontrado = null;
+  }
+
+  private revisarCP(cp: string): void {
+    this.datosCP = buscarCP(cp);
+    if (!this.datosCP) return;
+    const ciudad = this.registroForm.get('ciudad')!;
+    const colonia = this.registroForm.get('colonia')!;
+    if (!ciudad.value) ciudad.setValue(this.datosCP.ciudad);
+    if (!colonia.value && this.datosCP.colonias.length === 1) colonia.setValue(this.datosCP.colonias[0]);
+  }
+
+  get fechaInstalacionLarga(): string { return fechaLarga(this.registroForm.get('fechaInstalacion')?.value); }
+  get avisoFechaInstalacion(): string { return avisoFecha(this.registroForm.get('fechaInstalacion')?.value); }
+
+  nombreEmpleado(id: unknown): string {
+    return this.listaEmpleados.find(e => String(e.id) === String(id))?.nombre ?? '';
+  }
+
+  get nombresInstaladores(): string {
+    return this.instaladores.value.map((id: unknown) => this.nombreEmpleado(id)).filter(Boolean).join(', ');
+  }
+
+  horaTexto(v: string): string {
+    return this.horas.find(h => h.v === v)?.t ?? '';
   }
 
   // ==========================================
@@ -302,15 +451,41 @@ abrirPdf(): void {
   crearFilaMaterial(): FormGroup { return this.crearFilaLinea(); }
   crearFilaSoporte(): FormGroup { return this.crearFilaLinea(); }
 
-  addFilaServicio(): void { this.datosServicio.push(this.crearFilaServicio()); }
-  addFilaMaterial(): void { this.materiales.push(this.crearFilaMaterial()); }
-  addFilaSoporte(): void { this.soportes.push(this.crearFilaSoporte()); }
-  addInstalador(): void { this.instaladores.push(this.fb.control('', Validators.required)); }
+  /** Agrega una fila y lleva el cursor a su primer dato. */
+  private agregar(arr: FormArray, ctrl: AbstractControl, idPrimerCampo: (i: number) => string): void {
+    arr.push(ctrl);
+    this.registroForm.markAsDirty();
+    const i = arr.length - 1;
+    setTimeout(() => document.getElementById(idPrimerCampo(i))?.focus());
+  }
 
-  removeFilaServicio(i: number): void { if (this.datosServicio.length > 1) this.datosServicio.removeAt(i); }
-  removeFilaMaterial(i: number): void { if (this.materiales.length > 1) this.materiales.removeAt(i); }
-  removeFilaSoporte(i: number): void { if (this.soportes.length > 1) this.soportes.removeAt(i); }
-  removeInstalador(i: number): void { if (this.instaladores.length > 1) this.instaladores.removeAt(i); }
+  addFilaServicio(): void { this.agregar(this.datosServicio, this.crearFilaServicio(), i => `svc-${i}-tamanoPantallas`); }
+  addFilaMaterial(): void { this.agregar(this.materiales, this.crearFilaMaterial(), i => `mat-${i}-cantidad`); }
+  addFilaSoporte(): void { this.agregar(this.soportes, this.crearFilaSoporte(), i => `sop-${i}-cantidad`); }
+  addInstalador(): void { this.agregar(this.instaladores, this.fb.control('', Validators.required), i => `f-instalador-${i}`); }
+
+  /** Quita una fila. Si tenía datos, ofrece "Deshacer" durante unos segundos. */
+  private quitar(arr: FormArray, i: number, nombre: string): void {
+    if (arr.length <= 1) return;
+    const ctrl = arr.at(i);
+    const v = ctrl.value;
+    const conDatos = typeof v === 'object' && v !== null
+      ? Object.entries(v).some(([k, x]) => k !== 'total' && x !== null && x !== '' && x !== 0)
+      : v !== '' && v !== null;
+    arr.removeAt(i);
+    this.registroForm.markAsDirty();
+    if (conDatos) {
+      this.toast.info(`${nombre} quitado`, undefined, {
+        texto: 'Deshacer',
+        fn: () => arr.insert(Math.min(i, arr.length), ctrl),
+      });
+    }
+  }
+
+  removeFilaServicio(i: number): void { this.quitar(this.datosServicio, i, 'Servicio'); }
+  removeFilaMaterial(i: number): void { this.quitar(this.materiales, i, 'Material'); }
+  removeFilaSoporte(i: number): void { this.quitar(this.soportes, i, 'Soporte'); }
+  removeInstalador(i: number): void { this.quitar(this.instaladores, i, 'Instalador'); }
 
   // ==========================================
   // PAGO: ESTATUS LIGADO AL ANTICIPO
@@ -320,6 +495,7 @@ abrirPdf(): void {
     const c = this.registroForm.get('anticipo')!;
     c.setValue(this.totales.total || null);
     c.markAsTouched();
+    c.markAsDirty();
   }
 
   /** Al cambiar el anticipo se actualiza el estatus. */
@@ -327,7 +503,9 @@ abrirPdf(): void {
     const total = this.totales.total;
     if (total <= 0) return;
     const estatus = anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Falta por pagar' : 'Sin pagar';
-    this.registroForm.get('estatus')!.setValue(estatus, { emitEvent: false });
+    const c = this.registroForm.get('estatus')!;
+    if (c.value !== estatus) this.avisoPago = `El estatus de pago cambió a "${estatus}" según el anticipo.`;
+    c.setValue(estatus, { emitEvent: false });
   }
 
   /** Al elegir el estatus se ajusta el anticipo. */
@@ -337,12 +515,17 @@ abrirPdf(): void {
 
     if (estatus === 'Pagado') {
       anticipo.setValue(total > 0 ? total : null, { emitEvent: false });
+      this.avisoPago = total > 0
+        ? `El anticipo cambió a ${pesos(total)} porque marcaste "Pagado".`
+        : 'Cuando captures los servicios, el anticipo se igualará al total porque marcaste "Pagado".';
     } else if (estatus === 'Sin pagar') {
+      if (n(anticipo.value) > 0) this.avisoPago = 'Se borró el anticipo porque marcaste "Sin pagar".';
       anticipo.setValue(null, { emitEvent: false });
     } else if (estatus === 'Falta por pagar') {
       const a = n(anticipo.value);
       if (a <= 0 || (total > 0 && a >= total)) {
         anticipo.setValue(null, { emitEvent: false });
+        this.avisoPago = 'Escribe en "Anticipo / pagado" cuánto pagó el cliente.';
         this.irA('f-anticipo'); // para que capture cuánto pagó
       }
     }
@@ -391,6 +574,7 @@ abrirPdf(): void {
     if (f.get('estatus')!.value === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
       f.get('anticipo')!.setValue(this.totales.total, { emitEvent: false });
       this.totales = calcularTotales(f.value);
+      this.avisoPago = `El anticipo cambió a ${pesos(this.totales.total)} para seguir igual al total (está marcado "Pagado").`;
     }
 
     const out: Pendiente[] = [];
@@ -518,14 +702,30 @@ abrirPdf(): void {
       return;
     }
 
+    // Antes de guardar se muestra un resumen para revisar los datos importantes
+    this.revisando = true;
+  }
+
+  cerrarRevision(): void {
+    if (!this.guardando()) this.revisando = false;
+  }
+
+  /** Guarda después de que el usuario revisó el resumen. */
+  async confirmarGuardar(): Promise<void> {
+    if (this.guardando() || this.registroForm.invalid) return;
+
     // getRawValue incluye la fecha de creación (bloqueada) y los totales de cada fila
     const datosFinales = { ...this.registroForm.getRawValue(), totales: this.totales };
     this.guardando.set(true);
     console.log('Datos listos para enviar a la base de datos:', datosFinales);
     await esperarRespuesta();
     this.guardando.set(false);
+    this.revisando = false;
     this.guardadoOk = true;
-    this.toast.exito('¡Listo! Registro guardado', 'El registro de servicio quedó guardado correctamente.');
+    this.registroForm.markAsPristine();
+    borrarBorrador(CLAVE_BORRADOR);
+    this.clientes.recordar(datosFinales);
+    this.toast.exito('Registro guardado', 'El registro de servicio quedó guardado correctamente.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

@@ -116,6 +116,71 @@
 .ui-toast__texto { display: flex; flex-direction: column; gap: 2px; }
 .ui-toast__titulo { font-family: var(--g-font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.15; }
 .ui-toast__detalle { font-size: var(--g-fs-sm); color: var(--g-ink-2); }
+.ui-toast__texto { flex: 1; min-width: 0; }
+.ui-toast__accion {
+  align-self: flex-start;
+  min-height: var(--g-touch);
+  margin-top: 8px;
+  padding: 0 18px;
+  border: 2px solid currentColor;
+  border-radius: var(--g-radius-sm);
+  background: var(--g-card);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-toast__accion:hover { color: var(--g-card); background: var(--g-blue); border-color: var(--g-blue); }
+.ui-toast__cerrar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--g-touch);
+  height: var(--g-touch);
+  margin: -8px -8px 0 0;
+  border: 0;
+  border-radius: var(--g-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-toast__cerrar:hover { background: rgba(11, 31, 58, 0.08); }
+
+/* ---------- Ventana de confirmación ---------- */
+.modal-confirmar { max-width: 480px; }
+.modal-confirmar__detalle { margin: 0 0 8px; color: var(--g-ink-2); font-size: var(--g-fs-base); }
+
+/* ---------- Avisos dentro de los formularios ---------- */
+.ui-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1.5px solid currentColor;
+  border-left-width: 6px;
+  border-radius: var(--g-radius);
+  background: var(--g-info-soft);
+  color: var(--g-blue);
+  font-size: var(--g-fs-sm);
+  font-weight: 600;
+}
+.ui-nota--aviso { background: var(--g-amber-soft); color: var(--g-amber); }
+.ui-nota button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid currentColor;
+  border-radius: var(--g-radius-sm);
+  background: var(--g-card);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-nota button.primario { background: var(--g-blue); border-color: var(--g-blue); color: #fff; }
+.ui-fecha-larga { color: var(--g-ink-2); font-size: var(--g-fs-sm); font-weight: 700; }
 
 @media (max-width: 600px) {
   /* En celular van arriba para no tapar la barra de Guardar */
@@ -155,3 +220,39 @@
   border-color: var(--g-red);
   background-color: var(--g-red-soft);
 }
+
+/* ---------- Texto solo para lectores de pantalla ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Revisión antes de guardar ---------- */
+.modal-revision { max-width: 640px; }
+.revision-ayuda { margin: -6px 0 16px; color: var(--g-ink-2); }
+.revision { display: flex; flex-direction: column; margin: 0 0 16px; border-top: 1px solid var(--g-line-soft); }
+.revision > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--g-line-soft);
+}
+.revision dt { color: var(--g-muted); font-weight: 700; }
+.revision dd { margin: 0; color: var(--g-ink); overflow-wrap: anywhere; }
+.revision .destacado dd { font-size: var(--g-fs-lg); font-weight: 700; color: var(--g-blue); }
+.revision-linea { display: block; }
+.modal-revision .ui-nota { margin-bottom: 16px; }
+@media (max-width: 600px) {
+  .revision > div { grid-template-columns: 1fr; }
+}
+
+/* ---------- Encabezado agrupado de tablas de captura ---------- */
+.registro .tabla th.grupo { text-align: center; border-bottom: 1px solid var(--g-line-soft); }
+.registro .ui-nota.borrador { margin-bottom: 16px; }
+.registro .grid > .ui-nota { grid-column: 1 / -1; }
