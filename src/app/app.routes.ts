@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { sinGuardarGuard } from './shared/ui/borrador';
+import { guardSesion } from './auth/sesion';
 
 export const routes: Routes = [
   { 
@@ -8,8 +9,8 @@ export const routes: Routes = [
   },
   { 
     path: 'admin', 
-    //canActivate: [authGuard, roleGuard], 
-    data: { roles: ['ADMIN'] },
+    canActivate: [guardSesion],
+    data: { roles: ['Administrador'] },
     children: [
       { path: 'users', loadComponent: () => import('./admin/users/users').then(m => m.Users) },
       { path: 'products', loadComponent: () => import('./admin/products/products').then(m => m.Products) },
@@ -20,8 +21,8 @@ export const routes: Routes = [
 
   { 
     path: 'seller', 
-    /*canActivate: [authGuard, roleGuard], */
-    data: { roles: ['SELLER', 'ADMIN'] },
+    canActivate: [guardSesion],
+    data: { roles: ['Vendedor', 'Administrador'] },
     children: [
       { path: 'main', loadComponent: () => import('./seller/mainsaller/mainsaller').then(m => m.Mainsaller) },
       { path: 'form', canDeactivate: [sinGuardarGuard], loadComponent: () => import('./seller/formsaller/formsaller').then(m => m.Formsaller) },
@@ -32,8 +33,8 @@ export const routes: Routes = [
 
   { 
     path: 'installer', 
-   /* canActivate: [authGuard, roleGuard], */
-    data: { roles: ['INSTALLER', 'ADMIN'] },
+    canActivate: [guardSesion],
+    data: { roles: ['Técnico', 'Administrador'] },
     children: [
       { path: 'main', loadComponent: () => import('./installer/maininstaler/maininstaler').then(m => m.Maininstaler) },
       { path: '', redirectTo: 'main', pathMatch: 'full' }

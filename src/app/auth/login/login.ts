@@ -1,8 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { RouterModule } from '@angular/router';
-import { esperarRespuesta } from '../../shared/ui/espera';
+import { Router, RouterModule } from '@angular/router';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+import { Sesion, mensajeError } from '../sesion';
 
 @Component({
   imports: [CommonModule, ReactiveFormsModule, RouterModule],
@@ -19,6 +20,9 @@ export class Login {
   readonly errorAcceso = signal('');
   /** true si el teclado tiene activadas las mayúsculas mientras escribe la contraseña. */
   readonly mayusculas = signal(false);
+  private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   constructor(private fb: FormBuilder) {
     this.loginForm = this.fb.group({
@@ -47,8 +51,7 @@ export class Login {
     if (this.loginForm.valid) {
       this.enviando.set(true);
       console.log('Formulario enviado:', this.loginForm.value);
-      // Aquí iría la llamada a tu servicio de autenticación.
-      // Si responde que los datos no son correctos, llamar a this.avisarDatosIncorrectos().
+      // Aquí iría la llamada a tu servicio de autenticación
       await esperarRespuesta();
       this.enviando.set(false);
     } else {
@@ -56,7 +59,6 @@ export class Login {
       this.loginForm.markAllAsTouched();
       const primero = this.loginForm.get('username')?.invalid ? 'username' : 'password';
       document.getElementById(primero)?.focus();
-      console.log('Formulario inválido');
     }
   }
 

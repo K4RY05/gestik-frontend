@@ -1,5 +1,6 @@
-import { Component, Input, Output, EventEmitter, HostListener, inject } from '@angular/core';
+import { Component,Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Sesion } from '../../auth/sesion';
 import { Router } from '@angular/router';
 
 @Component({
@@ -9,11 +10,9 @@ import { Router } from '@angular/router';
   templateUrl: './navbar.html',
 })
 export class Navbar {
-  @Input() sucursal: string = 'Sucursal';
+ @Input() sucursal: string = 'Sucursal';
   @Input() usuario: string = 'Usuario';
   @Output() onLogout = new EventEmitter<void>();
-
-  private readonly router = inject(Router);
 
   isDropdownOpen: boolean = false;
 
@@ -41,7 +40,6 @@ export class Navbar {
   logout() {
     this.isDropdownOpen = false;
     this.onLogout.emit();
-    this.router.navigate(['/login']);
   }
 
   // Cierra el menú desplegable si se hace clic fuera del componente

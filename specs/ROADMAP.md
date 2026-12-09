@@ -1,0 +1,25 @@
+# ROADMAP — GESTIK Frontend
+
+| ID | Spec | Contenido | Modo | Estado |
+|---|---|---|---|---|
+| 01 | [conexion-sesion](01-conexion-sesion/spec.md) | Proxy, `HttpClient`, login, guards por rol, errores | Completo | Implementada |
+| 02 | productos | Productos y categorías | ⚡ | Pendiente |
+| 03 | personal | Empleados, usuarios y roles | Completo | Pendiente |
+| 04 | entregas | Catálogos, clientes, direcciones y formato de entrega | Completo | Pendiente |
+| 05 | ordenes-servicio | Alta de orden, técnicos, listados de vendedor e instalador | Completo | Pendiente |
+| 06 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
+
+## Diferencias front ↔ API (resolver en su spec)
+
+| Spec | El front hoy | La API |
+|---|---|---|
+| 02, 03 | Activar y desactivar registros | Solo baja lógica; los listados traen activos |
+| 03 | Empleado y usuario en un solo formulario | Dos recursos: `/empleados` y `/usuarios` |
+| 03 | Sucursales "Central" y "Norte" | "Sucursal Texcoco" y "Sucursal Plutarco" |
+| 04 | El precio **ya incluye** IVA | El IVA se **suma** al subtotal: los totales no coinciden |
+| 04, 05 | Cliente y dirección en texto libre | Pide `idCliente` e `idDireccion` existentes |
+| 04, 05 | "Falta por pagar", "Llamada", "Tarjeta Credito" | "Anticipo", "Teléfono", "Tarjeta de Credito": cargar catálogos |
+| 04, 05 | IVA en porcentaje (16) | Tasa decimal (0.16) |
+| 05 | Soportes con descripción libre | `Fijo`, `Inclinable`, `Articulado`, `Pedestal`, `Techo` |
+| 05 | El instalador captura un número de ticket | No existe ese campo |
+| 06 | Estatus de orden (pendiente, completada, cancelada) | No existe; tampoco hay endpoint de métricas |
