@@ -251,5 +251,138 @@
       </div>
     }
   </div>
+
+  <!-- MODAL DE ALTA Y EDICIÓN -->
+  @if (isModalOpen) {
+    <div class="modal-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-alta-titulo">
+        <h2 class="modal-title" id="modal-alta-titulo">{{ isEditing ? 'Editar Trabajador' : 'Registrar Trabajador' }}</h2>
+
+        <div class="modal-info-row">
+          <div>
+            <span class="info-label">{{ isEditing ? 'ID Empleado:' : 'Módulo:' }}</span>
+            <span class="info-value">{{ isEditing ? '#' + form.idEmpleado : 'Control de Accesos' }}</span>
+          </div>
+          <div>
+            <span class="info-label">Tipo:</span>
+            <span class="info-value">Personal Operativo</span>
+          </div>
+        </div>
+
+        <form class="modal-form" (submit)="guardar($event)">
+          <div>
+            <label class="input-label" for="empName">Nombre Completo *</label>
+            <input
+              type="text"
+              id="empName"
+              class="modal-input-field"
+              [(ngModel)]="form.nombre"
+              name="nombre"
+              maxlength="75"
+              placeholder="Ej. Carlos Mendoza Ruiz"
+              required
+              #campoNombre="ngModel"
+            />
+            @if (campoNombre.touched && !nombreValido) {
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>Escribe el nombre completo de la persona.</small>
+            }
+          </div>
+
+          <div>
+            <label class="input-label" for="empMail">Correo (opcional)</label>
+            <input
+              type="email"
+              id="empMail"
+              class="modal-input-field"
+              [(ngModel)]="form.correo"
+              name="correo"
+              maxlength="120"
+              placeholder="Ej. carlos.mendoza@correo.com"
+              autocomplete="off"
+              #campoCorreo="ngModel"
+            />
+            @if (campoCorreo.touched && !correoValido) {
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>Escribe un correo válido o déjalo vacío.</small>
+            } @else {
+              <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>A este correo le llegan los avisos de las órdenes de servicio.</small>
+            }
+          </div>
+
+          <div>
+            <label class="input-label" for="empBranch">Sucursal de Adscripción *</label>
+            <select id="empBranch" class="modal-input-field" [(ngModel)]="form.idSucursal" name="idSucursal" required>
+              @for (suc of sucursales(); track suc.idSucursal) {
+                <option [ngValue]="suc.idSucursal">{{ suc.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="input-label" for="empRol">Rol Asignado *</label>
+            <select id="empRol" class="modal-input-field" [(ngModel)]="form.idRol" name="idRol" required>
+              @for (r of roles(); track r.idRol) {
+                <option [ngValue]="r.idRol">{{ r.nombreRol }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="input-label" for="empUsername">Nombre de Usuario para Login *</label>
+            <input
+              type="text"
+              id="empUsername"
+              class="modal-input-field"
+              [(ngModel)]="form.nombreUsuario"
+              name="nombreUsuario"
+              maxlength="50"
+              placeholder="Ej. cmendoza"
+              required
+              autocomplete="off"
+              #campoUsuario="ngModel"
+            />
+            @if (campoUsuario.touched && !usuarioValido) {
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>De 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.</small>
+            }
+          </div>
+
+          <div>
+            <label class="input-label" for="empPass">
+              {{ isEditing && form.idUsuario !== null ? 'Nueva Contraseña (Opcional)' : 'Contraseña de Acceso *' }}
+            </label>
+            <input
+              type="password"
+              id="empPass"
+              class="modal-input-field"
+              [(ngModel)]="form.password"
+              name="password"
+              maxlength="72"
+              [placeholder]="isEditing && form.idUsuario !== null ? 'Dejar en blanco para conservar la actual' : 'Mínimo 8 caracteres'"
+              [required]="!isEditing || form.idUsuario === null"
+              autocomplete="new-password"
+              #campoPass="ngModel"
+            />
+            @if (campoPass.touched && !passwordValida) {
+              <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>La contraseña lleva al menos 8 caracteres.</small>
+            }
+          </div>
+
+          <div class="modal-actions">
+            @if (!datosValidos) {
+              <small class="ui-hint"><span class="ui-ico ui-ico--info" aria-hidden="true"></span>Para guardar, llena los campos marcados con * y revisa los avisos.</small>
+            }
+            <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="guardando()">Cancelar</button>
+            <button
+              type="submit"
+              class="btn-save"
+              [class.is-loading]="guardando()"
+              [disabled]="guardando() || !datosValidos"
+            >
+              {{ guardando() ? (isEditing ? 'Actualizando…' : 'Guardando…') : (isEditing ? 'Actualizar' : 'Guardar') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
 </div>
 <app-footer></app-footer>

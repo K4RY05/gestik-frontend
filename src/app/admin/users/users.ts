@@ -44,7 +44,15 @@ export interface FormularioPersonal {
   password: string;
 }
 
+interface Respuesta<T> {
+  mensaje: string;
+  datos: T;
+}
+
 const API = '/api/v1/gestik';
+// RN-03-01: los mismos patrones que valida la API
+const USUARIO = /^[A-Za-z0-9._-]{3,50}$/;
+const CORREO = /^[^@\s]+@[^@\s][^@\s.]*\.[^@\s]+$/;
 
 @Component({
   selector: 'app-users',
@@ -138,6 +146,94 @@ export class Users {
     this.isModalOpen = false;
     this.isEditing = false;
     this.form = this.formularioVacio(); // RN-03-04: la contraseña no se queda en memoria
+  }
+
+  // --- Validación (RN-03-01) ---
+  get nombreValido(): boolean {
+    const nombre = this.form.nombre.trim();
+    return !!nombre && nombre.length <= 75;
+  }
+
+  get correoValido(): boolean {
+    const correo = this.form.correo.trim();
+    return !correo || (correo.length <= 120 && CORREO.test(correo));
+  }
+
+  get usuarioValido(): boolean {
+    return USUARIO.test(this.form.nombreUsuario.trim());
+  }
+
+  /** Obligatoria al crear el acceso; al editar uno que ya existe, en blanco conserva la actual. */
+  get passwordValida(): boolean {
+    const password = this.form.password;
+    if (!password) return this.isEditing && this.form.idUsuario !== null;
+    return password.length >= 8 && password.length <= 72 && /\S/.test(password);
+  }
+
+  get datosValidos(): boolean {
+    return this.nombreValido && this.correoValido && this.usuarioValido && this.passwordValida &&
+      !!this.form.idSucursal && !!this.form.idRol;
+  }
+
+  // --- Alta y edición (RF-03-03, RF-03-04) ---
+  async guardar(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.guardando() || !this.datosValidos) return;
+
+    const f = this.form;
+    const editando = this.isEditing;
+    const nombre = f.nombre.trim();
+    const empleado = { nombre, correo: f.correo.trim() || null, idSucursal: f.idSucursal };
+    const usuario = {
+      nombreUsuario: f.nombreUsuario.trim(),
+      idRol: f.idRol,
+      ...(f.password ? { password: f.password } : {}),
+    };
+
+    this.guardando.set(true);
+    try {
+      await (editando ? this.editar(f, empleado, usuario) : this.registrar(empleado, usuario));
+    } catch {
+      return; // el interceptor ya avisó; el formulario queda abierto con lo capturado
+    } finally {
+      this.guardando.set(false);
+    }
+
+    this.closeModal();
+    this.resetPagination();
+    this.toast.exito(
+      editando ? 'Cambios guardados' : 'Trabajador registrado',
+      editando ? `Se actualizaron los datos de ${nombre}.` : `${nombre} ya puede entrar al sistema.`
+    );
+    await this.cargar();
+  }
+
+  private async registrar(empleado: object, usuario: object): Promise<void> {
+    const creado = await firstValueFrom(this.http.post<Respuesta<Empleado>>(`${API}/empleados`, empleado));
+    const idEmpleado = creado.datos.idEmpleado;
+    let idUsuario: number | null = null;
+    try {
+      const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
+      idUsuario = cuenta.datos.idUsuario;
+      await firstValueFrom(this.http.put(`${API}/empleados/${idEmpleado}`, { ...empleado, idUsuario }));
+    } catch (error) {
+      // RF-03-03: no deja un empleado activo a medias ni un acceso suelto
+      await firstValueFrom(this.http.delete(`${API}/empleados/${idEmpleado}`)).catch(() => undefined);
+      if (idUsuario !== null) {
+        await firstValueFrom(this.http.delete(`${API}/usuarios/${idUsuario}`)).catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  private async editar(f: FormularioPersonal, empleado: object, usuario: object): Promise<void> {
+    if (f.idUsuario === null) {
+      const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
+      f.idUsuario = cuenta.datos.idUsuario; // si el PUT falla, el reintento edita este acceso en vez de duplicarlo
+    } else {
+      await firstValueFrom(this.http.put(`${API}/usuarios/${f.idUsuario}`, usuario));
+    }
+    await firstValueFrom(this.http.put(`${API}/empleados/${f.idEmpleado}`, { ...empleado, idUsuario: f.idUsuario }));
   }
 
   onFilterChange(): void {
