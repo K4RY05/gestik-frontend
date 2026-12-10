@@ -1,5 +1,5 @@
 # Spec 06 — Edición de órdenes de servicio y entregas
-**Estado:** Aprobada · **Depende de:** specs 04 y 05, specs 08 y 09 del backend (sin cambios en el backend)
+**Estado:** Verificada · **Depende de:** specs 04 y 05, specs 08 y 09 del backend (sin cambios en el backend)
 
 ## Objetivo
 Permitir que el vendedor corrija una orden de servicio o una entrega ya guardada. El botón «Editar» del panel del vendedor abre el **mismo formulario** del alta con los datos cargados de la API, y al guardar se envía `PUT`. El folio y la fecha de creación no cambian; los importes son los que recalcula el servidor.
