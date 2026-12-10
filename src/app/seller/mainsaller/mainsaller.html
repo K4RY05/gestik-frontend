@@ -97,6 +97,14 @@
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                 <span>{{ abriendo() === o.folio ? 'Abriendo…' : 'Ver PDF' }}</span>
               </button>
+              <button type="button" class="action-btn" (click)="abrirTecnicos(o)" [attr.aria-label]="'Asignar técnicos al folio ' + o.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <span>Técnicos</span>
+              </button>
+              <button type="button" class="action-btn delete-btn" (click)="pedirCancelar('ordenes', o.idOrden, o.folio)" [attr.aria-label]="'Cancelar el folio ' + o.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                <span>Cancelar</span>
+              </button>
             </div></td>
           </tr>
           <tr *ngIf="!ordenes().length">
@@ -129,6 +137,10 @@
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                 <span>{{ abriendo() === e.folio ? 'Abriendo…' : 'Ver PDF' }}</span>
               </button>
+              <button type="button" class="action-btn delete-btn" (click)="pedirCancelar('entregas', e.idEntrega, e.folio)" [attr.aria-label]="'Cancelar el folio ' + e.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                <span>Cancelar</span>
+              </button>
             </div></td>
           </tr>
           <tr *ngIf="!entregas().length">
@@ -153,6 +165,44 @@
     </div>
   </div>
 
+</div>
+
+<!-- Técnicos de una orden -->
+<div class="modal-backdrop" *ngIf="ordenTecnicos() as o">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-tecnicos">
+    <h2 class="modal-title" id="titulo-tecnicos">Técnicos del folio {{ o.folio }}</h2>
+    <div class="modal-info-row">
+      <div><span class="info-label">Cliente:</span><span class="info-value">{{ o.nombreCliente }}</span></div>
+      <div><span class="info-label">Instalación:</span><span class="info-value">{{ o.fechaInstalacion | fechaClara }} · {{ o.horaInstalacion }}</span></div>
+    </div>
+    <fieldset class="lista-tecnicos">
+      <legend class="input-label">Elige uno o varios (o ninguno para dejarla sin técnico)</legend>
+      <p class="no-data" *ngIf="!empleados().length" role="status">Cargando empleados…</p>
+      <label class="tecnico" *ngFor="let e of empleados()">
+        <input type="checkbox" [checked]="elegidos().includes(e.idEmpleado)" (change)="alternarTecnico(e.idEmpleado)">
+        <span>{{ e.nombre }}</span>
+      </label>
+    </fieldset>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" (click)="ordenTecnicos.set(null)" [disabled]="guardando()">Cerrar</button>
+      <button type="button" class="btn-save" (click)="guardarTecnicos()" [disabled]="guardando() || !empleados().length"
+              [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar técnicos' }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmar cancelación -->
+<div class="modal-backdrop" *ngIf="porCancelar() as c">
+  <div class="modal-card modal-delete-card" role="alertdialog" aria-modal="true" aria-labelledby="titulo-cancelar" aria-describedby="desc-cancelar">
+    <div class="delete-icon-badge"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg></div>
+    <h2 class="modal-title" id="titulo-cancelar">¿Cancelar el folio {{ c.folio }}?</h2>
+    <p class="modal-delete-desc" id="desc-cancelar">Dejará de aparecer en los listados y el folio no se vuelve a usar.</p>
+    <div class="modal-actions justify-center">
+      <button type="button" class="btn-cancel" (click)="porCancelar.set(null)" [disabled]="guardando()">No, conservarlo</button>
+      <button type="button" class="btn-delete-confirm" (click)="confirmarCancelar()" [disabled]="guardando()"
+              [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Cancelando…' : 'Sí, cancelar folio' }}</button>
+    </div>
+  </div>
 </div>
 
 <app-form-seller-pdf [datos]="datosOrdenPdf" [autoDescargar]="false" (cerrar)="datosOrdenPdf = null"></app-form-seller-pdf>

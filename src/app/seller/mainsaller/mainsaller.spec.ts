@@ -89,4 +89,43 @@ describe('Mainsaller', () => {
     expect(component.datosEntregaPdf).toEqual(expect.objectContaining({ folio: 'TX-0003', telefono: '5512345678', cp: '56100', vendedor: 2 }));
     expect(component.datosEntregaPdf.totales.total).toBe(637.97);
   });
+
+  it('«Técnicos» marca los asignados, guarda con PUT y vuelve a pedir la lista', async () => {
+    await responder();
+    const o = component.ordenes().find(x => x.idOrden === 1)!;
+    const abierto = component.abrirTecnicos(o);
+    http.expectOne(`${API}/empleados`).flush([{ idEmpleado: 3, nombre: 'Luis Gómez' }, { idEmpleado: 7, nombre: 'Pedro Ruiz' }]);
+    await abierto;
+    expect(component.elegidos()).toEqual([3]);
+    component.alternarTecnico(3);
+    component.alternarTecnico(7);
+
+    const guardado = component.guardarTecnicos();
+    const put = http.expectOne(`${API}/ordenes-servicio/1/tecnicos`);
+    expect(put.request.body).toEqual({ idEmpleados: [7] });
+    put.flush({ mensaje: 'ok', datos: {} });
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/ordenes-servicio`).flush([]);
+    http.expectOne(`${API}/entregas`).flush([]);
+    await guardado;
+    expect(component.ordenTecnicos()).toBeNull();
+  });
+
+  it('«Cancelar» solo borra tras confirmar, con el folio en el diálogo', async () => {
+    await responder();
+    component.pedirCancelar('entregas', 3, 'TX-0003');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('¿Cancelar el folio TX-0003?');
+    http.expectNone(r => r.method === 'DELETE');
+
+    const hecho = component.confirmarCancelar();
+    const del = http.expectOne(`${API}/entregas/3`);
+    expect(del.request.method).toBe('DELETE');
+    del.flush(null, { status: 204, statusText: 'No Content' });
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/ordenes-servicio`).flush([]);
+    http.expectOne(`${API}/entregas`).flush([]);
+    await hecho;
+    expect(component.porCancelar()).toBeNull();
+  });
 });

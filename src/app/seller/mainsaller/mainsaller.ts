@@ -13,6 +13,11 @@ import { DeliveryPdf, SucursalPdf } from '../../shared/pdf-templates/delivery-pd
 import { OrdenServicio, ordenAPdf } from '../../shared/pdf-templates/form-seller-pdf/orden-pdf';
 import { EntregaApi, entregaAPdf } from '../../shared/pdf-templates/delivery-pdf/entrega-pdf';
 import type { Cliente, Direccion } from '../cliente-direccion';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+
+interface Empleado { idEmpleado: number; nombre: string; }
+/** Folio por cancelar: orden o entrega. */
+interface PorCancelar { tipo: Pestana; id: number; folio: string; }
 
 const API = '/api/v1/gestik';
 type Pestana = 'ordenes' | 'entregas';
@@ -34,6 +39,7 @@ export class Mainsaller implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly sesion = inject(Sesion);
+  private readonly toast = inject(ToastService);
 
   readonly tono = statusTone;
   readonly userName = this.sesion.usuario()?.nombreUsuario ?? '';
@@ -149,6 +155,70 @@ export class Mainsaller implements OnInit {
       // El interceptor ya avisó
     } finally {
       this.abriendo.set(null);
+    }
+  }
+
+  // ---------- Técnicos ----------
+  /** Orden cuyo diálogo de técnicos está abierto. */
+  readonly ordenTecnicos = signal<OrdenServicio | null>(null);
+  readonly empleados = signal<Empleado[]>([]);
+  readonly elegidos = signal<number[]>([]);
+  readonly guardando = signal(false);
+
+  async abrirTecnicos(o: OrdenServicio): Promise<void> {
+    this.ordenTecnicos.set(o);
+    this.elegidos.set(o.tecnicos.map(t => t.idEmpleado));
+    if (this.empleados().length) return;
+    try {
+      // Cualquier empleado activo puede ser técnico (S2 de la spec 08 del backend)
+      this.empleados.set(await firstValueFrom(this.http.get<Empleado[]>(`${API}/empleados`)));
+    } catch {
+      this.ordenTecnicos.set(null); // El interceptor ya avisó
+    }
+  }
+
+  alternarTecnico(id: number): void {
+    this.elegidos.update(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id]));
+  }
+
+  async guardarTecnicos(): Promise<void> {
+    const o = this.ordenTecnicos();
+    if (!o || this.guardando()) return;
+    this.guardando.set(true);
+    try {
+      await firstValueFrom(this.http.put(`${API}/ordenes-servicio/${o.idOrden}/tecnicos`, { idEmpleados: this.elegidos() }));
+      this.ordenTecnicos.set(null);
+      this.toast.exito(`Técnicos de ${o.folio} actualizados`, this.elegidos().length ? 'Se les avisó por correo.' : 'La orden quedó sin técnico.');
+      await this.cargar();
+    } catch {
+      // El interceptor ya avisó; el diálogo sigue abierto para reintentar
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  // ---------- Cancelar ----------
+  readonly porCancelar = signal<PorCancelar | null>(null);
+
+  pedirCancelar(tipo: Pestana, id: number, folio: string): void {
+    this.porCancelar.set({ tipo, id, folio });
+  }
+
+  /** Baja lógica: el folio sale de los listados y no se reutiliza. */
+  async confirmarCancelar(): Promise<void> {
+    const c = this.porCancelar();
+    if (!c || this.guardando()) return;
+    this.guardando.set(true);
+    try {
+      const ruta = c.tipo === 'ordenes' ? 'ordenes-servicio' : 'entregas';
+      await firstValueFrom(this.http.delete(`${API}/${ruta}/${c.id}`));
+      this.porCancelar.set(null);
+      this.toast.exito(`Folio ${c.folio} cancelado`, 'Ya no aparece en los listados.');
+      await this.cargar();
+    } catch {
+      // El interceptor ya avisó
+    } finally {
+      this.guardando.set(false);
     }
   }
 
