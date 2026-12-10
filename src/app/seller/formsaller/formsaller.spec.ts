@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Formsaller, calcularTotales } from './formsaller';
 import { Sesion } from '../../auth/sesion';
 
@@ -197,5 +197,97 @@ describe('calcularTotales (orden de servicio)', () => {
     });
     expect(t.iva).toBe(160);
     expect(t.total).toBe(1660);
+  });
+});
+
+describe('Formsaller en edición', () => {
+  let component: Formsaller;
+  let fixture: ComponentFixture<Formsaller>;
+  let http: HttpTestingController;
+
+  const guardada = {
+    idOrden: 30, folio: 'TX-0009', fechaCreacion: '2020-01-01', fechaInstalacion: '2020-01-05', horaInstalacion: '10:00',
+    observaciones: 'Llamar antes', ivaServicioTasa: 0.16, ivaMaterialTasa: 0, subtotal: 1450, iva: 160, total: 1610,
+    anticipo: 500, saldo: 1110, idCliente: 5, nombreCliente: 'Carlos Ramírez', idDireccion: 8,
+    direccion: 'Av. Hidalgo 120, Col. Centro, Texcoco, C.P. 56100', idMedioContacto: 3, medioContacto: 'Teléfono',
+    idEmpleado: 1, nombreEmpleado: 'Juan Pérez', idEstatusPago: 2, estatusPago: 'Anticipo', idMetodo: 1,
+    metodoPago: 'Efectivo', idDisponibilidad: 1, disponibilidad: 'Llevar soporte',
+    pantallas: [{ idPantalla: 1, tamanoPantallas: '49-55', muroFirme: 1000, plafonFalso: 0, techo: 0, desmontaje: 0, total: 1000 }],
+    materiales: [{ idMaterial: 1, idProducto: 7, descripcion: 'Cable HDMI', cantidad: 2, precioUnitario: 150, total: 300 }],
+    soportes: [{ idSoporte: 1, descripcion: 'Fijo', cantidad: 1, precioUnitario: 150, total: 150 }],
+    tecnicos: [{ idEmpleado: 9, nombre: 'Técnico sin sucursal' }],
+  };
+  const cliente = { idCliente: 5, nombre: 'Carlos Ramírez', empresa: null, telefono: '5512345678', correo: null };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [Formsaller],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '30' }) } } },
+        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Formsaller);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    for (const [ruta, datos] of Object.entries(catalogos)) http.expectOne(`${API}/${ruta}`).flush(datos);
+    http.expectOne(`${API}/sucursales`).flush([{ idSucursal: 1, prefijoFolio: 'TX' }, { idSucursal: 2, prefijoFolio: 'PL' }]);
+    http.expectOne(`${API}/ordenes-servicio/30`).flush(guardada);
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/clientes/5`).flush(cliente);
+    await new Promise(r => setTimeout(r));
+    http.expectOne(r => r.url === `${API}/clientes`).flush([cliente]);
+    http.expectOne(`${API}/clientes/5/direcciones`).flush([
+      { idDireccion: 8, direccion: 'Av. Hidalgo 120', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100', referencias: null, idCliente: 5 },
+    ]);
+    await new Promise(r => setTimeout(r));
+    fixture.detectChanges();
+  });
+
+  it('carga la orden guardada: cabecera, filas, técnicos y responsables de la sucursal del folio', () => {
+    const v = component.registroForm.getRawValue();
+    expect(v).toEqual(expect.objectContaining({
+      folio: 'TX-0009', fecha: '2020-01-01', empleadoResponsable: 1, estatus: 2, anticipo: 500, ivaServicio: 0.16,
+      idCliente: 5, idDireccion: 8, colonia: 'Centro', tecnicos: [9], disponibilidad: 1,
+    }));
+    expect(component.datosServicio.length).toBe(1);
+    expect(component.materiales.at(0).value).toEqual(expect.objectContaining({ idProducto: 7, cantidad: 2 }));
+    expect(component.totalPagar).toBe(1610);
+    expect(component.responsables.map(e => e.idEmpleado)).toEqual([1]); // María (PL) queda fuera
+    expect(fixture.nativeElement.textContent).toContain('Editar orden TX-0009');
+  });
+
+  it('la fecha guardada aunque ya pasó es válida; otra fecha pasada no', () => {
+    const c = component.registroForm.get('fechaInstalacion')!;
+    expect(c.valid).toBe(true);
+    c.setValue('2020-01-06');
+    expect(c.hasError('fechaPasada')).toBe(true);
+  });
+
+  it('guarda con PUT y no llama a técnicos si no cambiaron', async () => {
+    const guardado = component.guardar();
+    await new Promise(r => setTimeout(r));
+    const put = http.expectOne(`${API}/ordenes-servicio/30`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.soportes).toEqual([{ descripcion: 'Fijo', cantidad: 1, precioUnitario: 150 }]);
+    put.flush({ mensaje: 'ok', datos: guardada });
+    await guardado;
+    http.expectNone(`${API}/ordenes-servicio/30/tecnicos`);
+    expect(component.guardadoOk).toBe(true);
+  });
+
+  it('si cambian los técnicos los envía después del PUT', async () => {
+    component.alternarTecnico(1);
+    const guardado = component.guardar();
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/ordenes-servicio/30`).flush({ mensaje: 'ok', datos: guardada });
+    await new Promise(r => setTimeout(r));
+    const tec = http.expectOne(`${API}/ordenes-servicio/30/tecnicos`);
+    expect(tec.request.body).toEqual({ idEmpleados: [9, 1] });
+    tec.flush({ mensaje: 'ok', datos: guardada });
+    await guardado;
   });
 });

@@ -25,7 +25,9 @@ export const routes: Routes = [
     children: [
       { path: 'main', loadComponent: () => import('./seller/mainsaller/mainsaller').then(m => m.Mainsaller) },
       { path: 'form', loadComponent: () => import('./seller/formsaller/formsaller').then(m => m.Formsaller) },
+      { path: 'form/:id', loadComponent: () => import('./seller/formsaller/formsaller').then(m => m.Formsaller) },
       { path: 'delivery', loadComponent: () => import('./seller/delivery/delivery').then(m => m.Delivery) },
+      { path: 'delivery/:id', loadComponent: () => import('./seller/delivery/delivery').then(m => m.Delivery) },
       { path: '', redirectTo: 'main', pathMatch: 'full' }
     ]
   },

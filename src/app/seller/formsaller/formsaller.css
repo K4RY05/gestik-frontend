@@ -12,3 +12,8 @@
 }
 .sub { margin: 8px 0 0; font-size: 1rem; }
 .tecnicos { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.cliente-elegido { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cliente-elegido p { margin: 0; flex: 1 1 auto; }
+.aviso-folios { flex-basis: 100%; }
+.acciones-direccion { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }

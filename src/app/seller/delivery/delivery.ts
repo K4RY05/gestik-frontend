@@ -6,11 +6,13 @@ import {
 } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
-import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { fechaDesdeHoy } from '../../shared/ui/fechas';
+import type { EntregaApi } from '../../shared/pdf-templates/delivery-pdf/entrega-pdf';
 import { firstValueFrom } from 'rxjs';
 import { Sesion } from '../../auth/sesion';
-import type { Direccion } from '../cliente-direccion';
+import type { Cliente, Direccion } from '../cliente-direccion';
 import { ClienteDireccion, controlesClienteDireccion } from '../cliente-direccion';
 import { DeliveryPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf'; // ajusta la ruta a donde quedó tu componente
 import { ToastService } from '../../shared/ui/toast/toast.service';
@@ -24,7 +26,7 @@ interface Pendiente {
   id: string; 
 }
 
-export interface Sucursal { idSucursal: number; nombre: string; }
+export interface Sucursal { idSucursal: number; nombre: string; prefijoFolio?: string; }
 export interface Empleado { idEmpleado: number; nombre: string; idSucursal: number | null; idUsuario: number | null; }
 export interface MedioContacto { idMedioContacto: number; nombre: string; }
 export interface MetodoPago { idMetodo: number; tipo: string; }
@@ -189,6 +191,28 @@ export class Delivery implements OnInit {
 
   readonly ivaPorcentaje = Math.round(TASA_IVA * 100);
 
+  // Edición (/seller/delivery/:id): se carga la entrega guardada y al guardar se envía PUT
+  private readonly ruta = inject(ActivatedRoute);
+  readonly idEdicion = Number(this.ruta.snapshot.paramMap.get('id')) || null;
+  /** La entrega tal como estaba al abrirla: su fecha, folio y vendedor. */
+  entregaOriginal: EntregaApi | null = null;
+  readonly noEncontrada = signal(false);
+
+  get esEdicion(): boolean { return this.idEdicion != null; }
+  /** min del input: hoy, o la fecha guardada si ya pasó (se puede conservar). */
+  get minFecha(): string {
+    const f = this.entregaOriginal?.fechaEntrega;
+    return f && f < this.hoy ? f : this.hoy;
+  }
+
+  /** RN-06-03: al editar, el vendedor guardado o uno de la sucursal del folio (su prefijo). */
+  get vendedores(): Empleado[] {
+    const e = this.entregaOriginal;
+    if (!e) return this.empleados();
+    const sucursal = this.sucursales().find(s => e.folio.startsWith(s.prefijoFolio + '-'))?.idSucursal;
+    return this.empleados().filter(x => x.idEmpleado === e.idVendedor || x.idSucursal === sucursal);
+  }
+
   // Campos obligatorios
   private readonly requeridos: { key: string; label: string; seccion: Seccion }[] = [
     { key: 'fecha', label: 'Fecha del registro', seccion: 'venta' },
@@ -230,7 +254,7 @@ export class Delivery implements OnInit {
 
       // Entrega
       tipoEntrega: [b.tipoEntrega, Validators.required],
-      fechaEntrega: [b.fechaEntrega, Validators.required],
+      fechaEntrega: [b.fechaEntrega, [Validators.required, fechaDesdeHoy(() => this.entregaOriginal?.fechaEntrega ?? null)]],
       sucursalEntrega: [b.sucursalEntrega],   // solo si recoge en sucursal
 
       // Productos
@@ -264,15 +288,17 @@ export class Delivery implements OnInit {
   async cargar(): Promise<void> {
     this.cargando.set(true);
     this.errorCarga.set(false);
+    this.noEncontrada.set(false);
     try {
       const get = <T>(ruta: string) => firstValueFrom(this.http.get<T[]>(`${API}/${ruta}`));
-      const [sucursales, empleados, medios, metodos, estatus, productos] = await Promise.all([
+      const [sucursales, empleados, medios, metodos, estatus, productos, entrega] = await Promise.all([
         get<Sucursal>('sucursales'),
         get<Empleado>('empleados'),
         get<MedioContacto>('medios-contacto'),
         get<MetodoPago>('metodos-pago'),
         get<EstatusPago>('estatus-pago'),
         get<Producto>('productos'),
+        this.esEdicion ? firstValueFrom(this.http.get<EntregaApi>(`${API}/entregas/${this.idEdicion}`)) : Promise.resolve(null),
       ]);
       this.sucursales.set(sucursales);
       this.empleados.set(empleados.filter(e => e.idSucursal != null));
@@ -280,12 +306,44 @@ export class Delivery implements OnInit {
       this.formasPago.set(metodos);
       this.estatusPago.set(estatus);
       this.catalogoProductos.set(productos);
-      this.proponerVenta();
-    } catch {
-      this.errorCarga.set(true);
+      // RF-06-06: la edición no usa los últimos valores recordados
+      if (entrega) await this.llenarConEntrega(entrega);
+      else this.proponerVenta();
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 404) this.noEncontrada.set(true);
+      else this.errorCarga.set(true);
     } finally {
       this.cargando.set(false);
     }
+  }
+
+  /** Llena el formulario con la entrega guardada sin disparar los enlaces estatus ↔ anticipo. */
+  private async llenarConEntrega(e: EntregaApi): Promise<void> {
+    const cliente = await firstValueFrom(this.http.get<Cliente>(`${API}/clientes/${e.idCliente}`));
+    this.entregaOriginal = e;
+    const f = this.registroForm;
+    // Primero el tipo: decide si se pide dirección antes de precargarla
+    f.patchValue({ tipoEntrega: e.tipoEntrega }, { emitEvent: false });
+    this.actualizarCondicionales();
+    await this.cd.precargar(cliente.telefono, cliente, e.idDireccion);
+
+    this.productos.clear({ emitEvent: false });
+    for (const d of e.detalle) {
+      const g = this.crearFilaProducto();
+      g.patchValue({ idProducto: d.idProducto, cantidad: d.cantidad, descripcion: d.descripcion, precio: n(d.precioUnitario) });
+      this.productos.push(g, { emitEvent: false });
+    }
+    this.productos.push(this.crearFilaProducto(), { emitEvent: false }); // fila libre para agregar
+
+    f.patchValue({
+      folio: e.folio, fecha: e.fecha, sucursalSalida: e.idSucursalSalida, vendedor: e.idVendedor,
+      medioVenta: e.idMedioContacto, fechaEntrega: e.fechaEntrega, sucursalEntrega: e.idSucursalEntrega ?? '',
+      descuento: n(e.descuento) || null, envio: n(e.costoEnvio) || null, anticipo: n(e.anticipo) || null,
+      formaPago: e.idMetodo, disponibilidad: e.idEstatusPago, observaciones: e.observaciones ?? '',
+    }, { emitEvent: false });
+    this.actualizarCondicionales();
+    f.updateValueAndValidity({ emitEvent: false });
+    this.recalcular();
   }
 
   /** Vendedor: el de la sesión o el último recordado. Sucursal de salida: la recordada o la del vendedor. */
@@ -727,7 +785,10 @@ export class Delivery implements OnInit {
     this.guardando.set(true);
     try {
       const { idCliente, idDireccion } = await this.cd.asegurar();
-      const res = await firstValueFrom(this.http.post<Respuesta<Entrega>>(`${API}/entregas`, this.armarEntrega(idCliente, idDireccion)));
+      const cuerpo = this.armarEntrega(idCliente, idDireccion);
+      const res = await firstValueFrom(this.esEdicion
+        ? this.http.put<Respuesta<Entrega>>(`${API}/entregas/${this.idEdicion}`, cuerpo)
+        : this.http.post<Respuesta<Entrega>>(`${API}/entregas`, cuerpo));
       this.mostrarGuardada(res.datos);
     } catch {
       // El interceptor ya avisó; el formulario queda como estaba para corregir y reintentar
@@ -738,7 +799,7 @@ export class Delivery implements OnInit {
 
   /** Folio, fecha e importes oficiales; el formulario queda de solo lectura. */
   private mostrarGuardada(e: Entrega): void {
-    this.recordar(this.registroForm.getRawValue());
+    if (!this.esEdicion) this.recordar(this.registroForm.getRawValue());
     this.entregaGuardada = e;
     this.registroForm.patchValue({ folio: e.folio, fecha: e.fecha }, { emitEvent: false });
     this.registroForm.disable({ emitEvent: false });
@@ -749,7 +810,7 @@ export class Delivery implements OnInit {
     this.faltantes = [];
     this.progreso = 100;
     this.guardadoOk = true;
-    this.toast.exito(`¡Listo! Entrega ${e.folio} guardada`, 'El servidor confirmó el folio y los importes.');
+    this.toast.exito(`¡Listo! Entrega ${e.folio} ${this.esEdicion ? 'actualizada' : 'guardada'}`, 'El servidor confirmó los importes.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

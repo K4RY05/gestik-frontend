@@ -6,8 +6,9 @@ import {
 } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
-import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { fechaDesdeHoy } from '../../shared/ui/fechas';
 import { firstValueFrom } from 'rxjs';
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
 import { ToastService } from '../../shared/ui/toast/toast.service';
@@ -39,6 +40,7 @@ export interface MetodoPago { idMetodo: number; tipo: string; }
 export interface EstatusPago { idEstatusPago: number; nombre: string; }
 export interface Disponibilidad { idDisponibilidad: number; nombre: string; }
 export interface Producto { idProducto: number; nombre: string; precio: number; }
+interface Sucursal { idSucursal: number; prefijoFolio: string; }
 
 const API = '/api/v1/gestik';
 const TASA_IVA = 0.16;
@@ -178,6 +180,21 @@ export class Formsaller implements OnInit {
   cd!: ClienteDireccion;
 
   readonly horas = this.generarHoras(9 * 60 + 30, 18 * 60, 30);
+
+  // Edición (/seller/form/:id): se carga la orden guardada y al guardar se envía PUT
+  private readonly ruta = inject(ActivatedRoute);
+  readonly idEdicion = Number(this.ruta.snapshot.paramMap.get('id')) || null;
+  /** La orden tal como estaba al abrirla: su fecha, folio, responsable y técnicos. */
+  ordenOriginal: OrdenServicio | null = null;
+  readonly noEncontrada = signal(false);
+  private readonly sucursales = signal<Sucursal[]>([]);
+
+  get esEdicion(): boolean { return this.idEdicion != null; }
+  /** min del input: hoy, o la fecha guardada si ya pasó (se puede conservar). */
+  get minFecha(): string {
+    const f = this.ordenOriginal?.fechaInstalacion;
+    return f && f < this.hoy ? f : this.hoy;
+  }
   readonly ivaOpc = [{ v: TASA_IVA, t: '16%' }, { v: 0, t: 'Sin IVA' }];
 
   // Campos obligatorios (para el resumen de pendientes y el progreso)
@@ -209,7 +226,7 @@ export class Formsaller implements OnInit {
       fecha: [{ value: this.hoy, disabled: true }],
       medioContacto: ['' as number | '', Validators.required],
       empleadoResponsable: ['' as number | '', Validators.required],
-      fechaInstalacion: ['', Validators.required],
+      fechaInstalacion: ['', [Validators.required, fechaDesdeHoy(() => this.ordenOriginal?.fechaInstalacion ?? null)]],
       horaInstalacion: ['', Validators.required],
       estatus: ['' as number | '', Validators.required],
 
@@ -250,15 +267,18 @@ export class Formsaller implements OnInit {
   async cargar(): Promise<void> {
     this.cargando.set(true);
     this.errorCarga.set(false);
+    this.noEncontrada.set(false);
     try {
       const get = <T>(ruta: string) => firstValueFrom(this.http.get<T[]>(`${API}/${ruta}`));
-      const [empleados, medios, estatus, metodos, disponibilidades, productos] = await Promise.all([
+      const [empleados, medios, estatus, metodos, disponibilidades, productos, sucursales, orden] = await Promise.all([
         get<Empleado>('empleados'),
         get<MedioContacto>('medios-contacto'),
         get<EstatusPago>('estatus-pago'),
         get<MetodoPago>('metodos-pago'),
         get<Disponibilidad>('disponibilidades'),
         get<Producto>('productos'),
+        this.esEdicion ? get<Sucursal>('sucursales') : Promise.resolve([]),
+        this.esEdicion ? firstValueFrom(this.http.get<OrdenServicio>(`${API}/ordenes-servicio/${this.idEdicion}`)) : Promise.resolve(null),
       ]);
       this.empleados.set(empleados);
       this.mediosContacto.set(medios);
@@ -266,12 +286,52 @@ export class Formsaller implements OnInit {
       this.formasPago.set(metodos);
       this.disponibilidades.set(disponibilidades);
       this.catalogoProductos.set(productos);
-      this.proponer();
-    } catch {
-      this.errorCarga.set(true);
+      this.sucursales.set(sucursales);
+      if (orden) await this.llenarConOrden(orden);
+      else this.proponer();
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 404) this.noEncontrada.set(true);
+      else this.errorCarga.set(true);
     } finally {
       this.cargando.set(false);
     }
+  }
+
+  /** Llena el formulario con la orden guardada sin disparar los enlaces estatus ↔ anticipo. */
+  private async llenarConOrden(o: OrdenServicio): Promise<void> {
+    const cliente = await firstValueFrom(this.http.get<Cliente>(`${API}/clientes/${o.idCliente}`));
+    this.ordenOriginal = o;
+    await this.cd.precargar(cliente.telefono, cliente, o.idDireccion);
+
+    const llenar = (arr: FormArray, crear: () => FormGroup, filas: object[]) => {
+      arr.clear({ emitEvent: false });
+      for (const f of filas.length ? filas : [{}]) {
+        const g = crear();
+        g.patchValue(f);
+        arr.push(g, { emitEvent: false });
+      }
+    };
+    llenar(this.datosServicio, () => this.crearFilaServicio(), o.pantallas.map(p => ({
+      tamanoPantallas: p.tamanoPantallas, muroFirme: n(p.muroFirme) || null, plafonFalso: n(p.plafonFalso) || null,
+      techo: n(p.techo) || null, desmontaje: n(p.desmontaje) || null,
+    })));
+    llenar(this.materiales, () => this.crearFilaMaterial(), o.materiales.map(m => ({
+      idProducto: m.idProducto, descripcion: m.descripcion, cantidad: m.cantidad, precioUnitario: n(m.precioUnitario),
+    })));
+    llenar(this.soportes, () => this.crearFilaSoporte(), o.soportes.map(x => ({
+      descripcion: x.descripcion, cantidad: x.cantidad, precioUnitario: n(x.precioUnitario),
+    })));
+
+    this.registroForm.patchValue({
+      folio: o.folio, fecha: o.fechaCreacion, medioContacto: o.idMedioContacto, empleadoResponsable: o.idEmpleado,
+      fechaInstalacion: o.fechaInstalacion, horaInstalacion: String(o.horaInstalacion).slice(0, 5),
+      estatus: o.idEstatusPago, disponibilidad: o.idDisponibilidad ?? '', ivaServicio: n(o.ivaServicioTasa),
+      ivaMaterial: n(o.ivaMaterialTasa), observaciones: o.observaciones ?? '', formaPago: o.idMetodo,
+      anticipo: n(o.anticipo) || null, tecnicos: o.tecnicos.map(t => t.idEmpleado),
+    }, { emitEvent: false });
+    this.registroForm.updateValueAndValidity({ emitEvent: false });
+    this.totales = calcularTotales(this.registroForm.value);
+    this.recalcular();
   }
 
   /** Responsable: el empleado del usuario en sesión. Estatus: «Sin pagar», como antes. */
@@ -287,7 +347,14 @@ export class Formsaller implements OnInit {
   }
 
   /** El responsable genera el folio: sin sucursal la BD no puede asignarlo. */
-  get responsables(): Empleado[] { return this.empleados().filter(e => e.idSucursal != null); }
+  get responsables(): Empleado[] {
+    const conSucursal = this.empleados().filter(e => e.idSucursal != null);
+    const o = this.ordenOriginal;
+    if (!o) return conSucursal;
+    // RN-06-03: al editar, el guardado o uno de la sucursal del folio (su prefijo)
+    const sucursal = this.sucursales().find(s => o.folio.startsWith(s.prefijoFolio + '-'))?.idSucursal;
+    return conSucursal.filter(e => e.idEmpleado === o.idEmpleado || e.idSucursal === sucursal);
+  }
 
   nombreEstatus(id: unknown): string {
     return this.estatusPago().find(e => e.idEstatusPago === id)?.nombre ?? '';
@@ -604,8 +671,10 @@ export class Formsaller implements OnInit {
     try {
       // asegurar() recuerda lo ya creado: reintentar no duplica cliente ni dirección
       const { idCliente, idDireccion } = await this.cd.asegurar();
-      const res = await firstValueFrom(this.http.post<Respuesta<OrdenServicio>>(
-        `${API}/ordenes-servicio`, this.armarOrden(idCliente, idDireccion!)));
+      const cuerpo = this.armarOrden(idCliente, idDireccion!);
+      const res = await firstValueFrom(this.esEdicion
+        ? this.http.put<Respuesta<OrdenServicio>>(`${API}/ordenes-servicio/${this.idEdicion}`, cuerpo)
+        : this.http.post<Respuesta<OrdenServicio>>(`${API}/ordenes-servicio`, cuerpo));
       orden = res.datos;
     } catch {
       // El interceptor ya avisó; el formulario queda como estaba para corregir y reintentar
@@ -616,7 +685,7 @@ export class Formsaller implements OnInit {
     // La orden ya existe: si fallan los técnicos no se vuelve a crear, se asignan desde el panel
     const tecnicos: number[] = this.registroForm.get('tecnicos')!.value;
     let sinTecnicos = false;
-    if (tecnicos.length) {
+    if (this.tecnicosPorEnviar(tecnicos)) {
       try {
         const res = await firstValueFrom(this.http.put<Respuesta<OrdenServicio>>(
           `${API}/ordenes-servicio/${orden.idOrden}/tecnicos`, { idEmpleados: tecnicos }));
@@ -627,6 +696,13 @@ export class Formsaller implements OnInit {
     }
     this.guardando.set(false);
     this.mostrarGuardada(orden, sinTecnicos);
+  }
+
+  /** Alta: si se eligió alguno. Edición: solo si la lista cambió (PUT /tecnicos avisa por correo). */
+  private tecnicosPorEnviar(tecnicos: number[]): boolean {
+    const antes = this.ordenOriginal?.tecnicos.map(t => t.idEmpleado);
+    if (!antes) return tecnicos.length > 0;
+    return antes.length !== tecnicos.length || tecnicos.some(id => !antes.includes(id));
   }
 
   /** Cuerpo de POST /ordenes-servicio: sin folio, fecha ni totales (los pone la BD). Las filas vacías no se envían. */
@@ -681,10 +757,10 @@ export class Formsaller implements OnInit {
     this.progreso = 100;
     this.guardadoOk = true;
     if (sinTecnicos) {
-      this.toast.error(`Orden ${o.folio} guardada sin técnicos`,
+      this.toast.error(`Orden ${o.folio} ${this.esEdicion ? "actualizada sin cambiar los técnicos" : "guardada sin técnicos"}`,
         'No se pudieron asignar los técnicos. Asígnalos desde el panel del vendedor.');
     } else {
-      this.toast.exito(`¡Listo! Orden ${o.folio} guardada`, 'El servidor confirmó el folio y los importes.');
+      this.toast.exito(`¡Listo! Orden ${o.folio} ${this.esEdicion ? 'actualizada' : 'guardada'}`, 'El servidor confirmó los importes.');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

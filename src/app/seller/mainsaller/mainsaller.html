@@ -92,6 +92,10 @@
             </td>
             <td data-label="Total" class="text-dark">{{ o.total | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="text-center"><div class="actions-cell">
+              <button type="button" class="action-btn edit-btn" (click)="editarOrden(o)" [attr.aria-label]="'Editar el folio ' + o.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                <span>Editar</span>
+              </button>
               <button type="button" class="action-btn" (click)="verPdfOrden(o)" [disabled]="abriendo() === o.folio"
                       [attr.aria-label]="'Ver PDF del folio ' + o.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -132,6 +136,10 @@
             </td>
             <td data-label="Total" class="text-dark">{{ e.total | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="text-center"><div class="actions-cell">
+              <button type="button" class="action-btn edit-btn" (click)="editarEntrega(e)" [attr.aria-label]="'Editar el folio ' + e.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                <span>Editar</span>
+              </button>
               <button type="button" class="action-btn" (click)="verPdfEntrega(e)" [disabled]="abriendo() === e.folio"
                       [attr.aria-label]="'Ver PDF del folio ' + e.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>

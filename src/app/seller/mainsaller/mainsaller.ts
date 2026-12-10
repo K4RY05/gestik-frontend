@@ -212,6 +212,10 @@ export class Mainsaller implements OnInit {
     }
   }
 
+  /** RF-06-01: «Editar» abre el mismo formulario del alta con el folio cargado. */
+  editarOrden(o: OrdenServicio): void { this.router.navigate(['/seller/form', o.idOrden]); }
+  editarEntrega(e: EntregaApi): void { this.router.navigate(['/seller/delivery', e.idEntrega]); }
+
   goToDelivery(): void { this.router.navigate(['/seller/delivery']); }
   goToFormSaller(): void { this.router.navigate(['/seller/form']); }
 }

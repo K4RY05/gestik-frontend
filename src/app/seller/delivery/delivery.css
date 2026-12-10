@@ -45,3 +45,8 @@
   input, select, textarea { border-color: #bbb; background: #fff !important; box-shadow: none !important; }
   .resumen input, .resumen select { border: 0; text-align: right; appearance: none; }
 }
+
+.cliente-elegido { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cliente-elegido p { margin: 0; flex: 1 1 auto; }
+.aviso-folios { flex-basis: 100%; }
+.acciones-direccion { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
