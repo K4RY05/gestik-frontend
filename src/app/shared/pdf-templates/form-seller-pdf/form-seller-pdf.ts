@@ -12,9 +12,8 @@ import { CommonModule } from '@angular/common';
   templateUrl: './form-seller-pdf.html',
 })
 export class FormSellerPdf implements OnChanges {
-  /** Resultado de registroForm.getRawValue() + totales */
+  /** Hoja armada con ordenAPdf: lo que guardó el servidor. */
   @Input() datos: any = null;
-  @Input() empleados: { id: number; nombre: string }[] = [];
 
   /** Seller: true → descarga el PDF apenas se abre la vista previa */
   @Input() autoDescargar = false;
@@ -126,30 +125,20 @@ export class FormSellerPdf implements OnChanges {
     return filas.reduce((s, f) => s + (Number(f.total) || 0), 0);
   }
 
-  get totServicio() {
-    const base = this.suma(this.servicios);
-    const pct = Number(this.datos?.ivaServicio) || 0;
-    return { pct, iva: base * pct / 100, total: base + base * pct / 100 };
+  /** IVA de la sección como lo redondea el trigger; los totales de la hoja son los del servidor. */
+  private totSeccion(base: number, tasa: unknown) {
+    const t = Number(tasa) || 0;
+    const iva = Math.round((base * t + Number.EPSILON) * 100) / 100;
+    return { pct: Math.round(t * 100), iva, total: base + iva };
   }
-  get totMaterial() {
-    const base = this.suma(this.materiales);
-    const pct = Number(this.datos?.ivaMaterial) || 0;
-    return { pct, iva: base * pct / 100, total: base + base * pct / 100 };
-  }
+  get totServicio() { return this.totSeccion(this.suma(this.servicios), this.datos?.ivaServicio); }
+  get totMaterial() { return this.totSeccion(this.suma(this.materiales), this.datos?.ivaMaterial); }
   get totSoportes(): number {
     return this.suma(this.soportes);
   }
 
-  // ---------- Nombres ----------
-  private nombreDe(id: unknown): string {
-    return this.empleados.find(e => String(e.id) === String(id))?.nombre ?? '';
-  }
-
   get instaladoresTxt(): string {
-    return (this.datos?.instaladores ?? [])
-      .map((id: unknown) => this.nombreDe(id))
-      .filter((x: string) => !!x && x !== 'Sin Asignar')
-      .join(', ');
+    return (this.datos?.tecnicos ?? []).join(', ') || 'Por asignar';
   }
 
   // ---------- Nombre del archivo: Folio_colonia_telefono ----------

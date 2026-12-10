@@ -14,7 +14,8 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
 import { mensajeAmable } from '../../shared/ui/mensajes';
 import { Sesion } from '../../auth/sesion';
 import { ClienteDireccion, controlesClienteDireccion } from '../cliente-direccion';
-import type { Direccion } from '../cliente-direccion';
+import type { Cliente, Direccion } from '../cliente-direccion';
+import { OrdenServicio, ordenAPdf } from '../../shared/pdf-templates/form-seller-pdf/orden-pdf';
 
 type Seccion = 'orden' | 'cliente' | 'conceptos' | 'cierre';
 
@@ -47,6 +48,8 @@ const n = (v: unknown): number => Number(v) || 0;
 const redondear = (x: number): number => Math.round((x + Number.EPSILON) * 100) / 100;
 const vacio = (v: unknown): boolean => v === null || v === undefined || v === '';
 const FILAS_INICIALES = 2;
+
+interface Respuesta<T> { mensaje: string; datos: T; }
 
 // ==========================================
 // CÁLCULO DE TOTALES
@@ -152,6 +155,11 @@ export class Formsaller implements OnInit {
 
   readonly hoy = this.fechaISO();
   datosPdf: any = null;
+  /** La orden que confirmó el servidor; con ella el formulario queda de solo lectura. */
+  ordenGuardada: OrdenServicio | null = null;
+  /** Cliente y dirección con que se guardó, para la hoja (la orden solo trae el nombre). */
+  private clientePdf: Cliente | null = null;
+  private direccionPdf: Direccion | null = null;
 
   // Catálogos de la API
   private readonly http = inject(HttpClient);
@@ -579,7 +587,7 @@ export class Formsaller implements OnInit {
   // GUARDAR
   // ==========================================
   async guardar(): Promise<void> {
-    if (this.guardando()) return;
+    if (this.guardando() || this.ordenGuardada) return;
     this.intentoEnvio = true;
     this.guardadoOk = false;
     this.recalcular();
@@ -590,7 +598,128 @@ export class Formsaller implements OnInit {
       this.irAlSiguiente();
       return;
     }
-    // shortcut: aún no se envía a la API; T03 de la spec 05 agrega el guardado
+
+    this.guardando.set(true);
+    let orden: OrdenServicio;
+    try {
+      // asegurar() recuerda lo ya creado: reintentar no duplica cliente ni dirección
+      const { idCliente, idDireccion } = await this.cd.asegurar();
+      const res = await firstValueFrom(this.http.post<Respuesta<OrdenServicio>>(
+        `${API}/ordenes-servicio`, this.armarOrden(idCliente, idDireccion!)));
+      orden = res.datos;
+    } catch {
+      // El interceptor ya avisó; el formulario queda como estaba para corregir y reintentar
+      this.guardando.set(false);
+      return;
+    }
+
+    // La orden ya existe: si fallan los técnicos no se vuelve a crear, se asignan desde el panel
+    const tecnicos: number[] = this.registroForm.get('tecnicos')!.value;
+    let sinTecnicos = false;
+    if (tecnicos.length) {
+      try {
+        const res = await firstValueFrom(this.http.put<Respuesta<OrdenServicio>>(
+          `${API}/ordenes-servicio/${orden.idOrden}/tecnicos`, { idEmpleados: tecnicos }));
+        orden = res.datos;
+      } catch {
+        sinTecnicos = true;
+      }
+    }
+    this.guardando.set(false);
+    this.mostrarGuardada(orden, sinTecnicos);
+  }
+
+  /** Cuerpo de POST /ordenes-servicio: sin folio, fecha ni totales (los pone la BD). Las filas vacías no se envían. */
+  armarOrden(idCliente: number, idDireccion: number) {
+    const v = this.registroForm.getRawValue();
+    const dec = (x: unknown) => (vacio(x) ? 0 : Number(x));
+    return {
+      fechaInstalacion: v.fechaInstalacion,
+      horaInstalacion: v.horaInstalacion,
+      observaciones: String(v.observaciones ?? '').trim() || null,
+      ivaServicioTasa: n(v.ivaServicio),
+      ivaMaterialTasa: n(v.ivaMaterial),
+      anticipo: n(v.anticipo),
+      idCliente,
+      idDireccion,
+      idMedioContacto: v.medioContacto,
+      idEmpleado: v.empleadoResponsable,
+      idEstatusPago: v.estatus,
+      idMetodo: v.formaPago,
+      idDisponibilidad: vacio(v.disponibilidad) ? null : v.disponibilidad,
+      pantallas: (v.datosServicio as any[]).filter(r => r.tamanoPantallas).map(r => ({
+        tamanoPantallas: r.tamanoPantallas,
+        muroFirme: dec(r.muroFirme), plafonFalso: dec(r.plafonFalso), techo: dec(r.techo), desmontaje: dec(r.desmontaje),
+      })),
+      materiales: (v.materiales as any[]).filter(r => String(r.descripcion ?? '').trim()).map(r => ({
+        idProducto: r.idProducto ?? null,
+        descripcion: String(r.descripcion).trim(),
+        cantidad: n(r.cantidad),
+        precioUnitario: n(r.precioUnitario),
+      })),
+      soportes: (v.soportes as any[]).filter(r => r.descripcion).map(r => ({
+        descripcion: r.descripcion, cantidad: n(r.cantidad), precioUnitario: n(r.precioUnitario),
+      })),
+    };
+  }
+
+  /** Folio, fecha e importes oficiales; el formulario queda de solo lectura. */
+  private mostrarGuardada(o: OrdenServicio, sinTecnicos: boolean): void {
+    const v = this.registroForm.getRawValue();
+    this.clientePdf = { idCliente: o.idCliente, nombre: o.nombreCliente, empresa: v.empresa || null, telefono: v.telefono, correo: v.correo || null };
+    this.direccionPdf = {
+      idDireccion: o.idDireccion, idCliente: o.idCliente, direccion: v.direccion, colonia: v.colonia,
+      ciudad: v.ciudad, cp: v.cp, referencias: v.referencias || null,
+    };
+    this.ordenGuardada = o;
+    this.registroForm.patchValue({ folio: o.folio, fecha: o.fechaCreacion }, { emitEvent: false });
+    this.registroForm.disable({ emitEvent: false });
+    this.totales = {
+      subtotal: n(o.subtotal), iva: n(o.iva), total: n(o.total), anticipo: n(o.anticipo), saldo: n(o.saldo),
+    };
+    this.faltantes = [];
+    this.progreso = 100;
+    this.guardadoOk = true;
+    if (sinTecnicos) {
+      this.toast.error(`Orden ${o.folio} guardada sin técnicos`,
+        'No se pudieron asignar los técnicos. Asígnalos desde el panel del vendedor.');
+    } else {
+      this.toast.exito(`¡Listo! Orden ${o.folio} guardada`, 'El servidor confirmó el folio y los importes.');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Limpia el formulario para capturar otra orden, conservando al responsable. */
+  nuevo(): void {
+    const responsable = this.registroForm.get('empleadoResponsable')!.value;
+    this.ordenGuardada = null;
+    this.clientePdf = this.direccionPdf = null;
+    this.cd.reiniciar();
+    this.registroForm.enable({ emitEvent: false });
+    for (const [arr, crear] of [
+      [this.datosServicio, () => this.crearFilaServicio()],
+      [this.materiales, () => this.crearFilaMaterial()],
+      [this.soportes, () => this.crearFilaSoporte()],
+    ] as [FormArray, () => FormGroup][]) {
+      arr.clear({ emitEvent: false });
+      for (let i = 0; i < FILAS_INICIALES; i++) arr.push(crear(), { emitEvent: false });
+    }
+    this.totales = calcularTotales({});
+    this.registroForm.reset({
+      folio: '(Nuevo)', fecha: this.hoy, medioContacto: '', empleadoResponsable: responsable,
+      fechaInstalacion: '', horaInstalacion: '', estatus: this.idEstatus('Sin pagar'),
+      telefono: '', idCliente: '', idDireccion: '', disponibilidad: '',
+      ivaServicio: 0, ivaMaterial: 0, observaciones: '', formaPago: '', anticipo: null, tecnicos: [],
+    }, { emitEvent: false });
+    ['folio', 'fecha'].forEach(k => this.registroForm.get(k)!.disable({ emitEvent: false }));
+    this.cd.bloquearDatosCliente();
+    this.cd.actualizarValidadores();
+
+    this.datosPdf = null;
+    this.intentoEnvio = false;
+    this.guardadoOk = false;
+    this.recalcular();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /** Aviso amable cuando faltan datos: dice cuántos y que se marcaron en rojo. */
@@ -604,7 +733,7 @@ export class Formsaller implements OnInit {
 
   /** La hoja se arma con lo que guardó el servidor; antes de guardar no hay folio. */
   abrirPdf(): void {
-    // shortcut: sin datos hasta T03 de la spec 05, que arma la hoja con ordenAPdf
+    if (this.ordenGuardada) this.datosPdf = ordenAPdf(this.ordenGuardada, this.clientePdf, this.direccionPdf);
   }
 
   goToMain(): void {

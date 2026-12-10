@@ -91,6 +91,90 @@ describe('Formsaller', () => {
     f.get('anticipo')!.setValue(1000);
     expect(f.get('estatus')!.value).toBe(1);
   });
+
+  /** Cliente existente (id 5) con una dirección (id 8) y una orden válida con pantalla y material. */
+  async function capturarOrden() {
+    await responderCatalogos();
+    const f = component.registroForm;
+    f.patchValue({ medioContacto: 3, fechaInstalacion: '2026-12-20', horaInstalacion: '10:00', formaPago: 1 });
+    f.get('telefono')!.setValue('5512345678');
+    http.expectOne(r => r.url === `${API}/clientes`).flush([
+      { idCliente: 5, nombre: 'Carlos Ramírez', empresa: null, telefono: '5512345678', correo: null },
+    ]);
+    await new Promise(r => setTimeout(r));
+    f.get('idCliente')!.setValue(5);
+    http.expectOne(`${API}/clientes/5/direcciones`).flush([
+      { idDireccion: 8, direccion: 'Av. Hidalgo 120', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100', referencias: null, idCliente: 5 },
+    ]);
+    await new Promise(r => setTimeout(r));
+    f.get('idDireccion')!.setValue(8);
+    component.datosServicio.at(0).patchValue({ tamanoPantallas: '49-55', muroFirme: 1000 });
+    component.materiales.at(0).patchValue({ idProducto: 7, descripcion: 'Cable HDMI', cantidad: 2, precioUnitario: 150 });
+    f.patchValue({ ivaServicio: 0.16, ivaMaterial: 0.16 });
+    component.alternarTecnico(1);
+    component.alternarTecnico(9);
+  }
+
+  const ordenServidor = {
+    idOrden: 30, folio: 'PL-0009', fechaCreacion: '2026-12-10', fechaInstalacion: '2026-12-20', horaInstalacion: '10:00',
+    observaciones: null, ivaServicioTasa: 0.16, ivaMaterialTasa: 0.16, subtotal: 1300, iva: 208, total: 1508,
+    anticipo: 0, saldo: 1508, idCliente: 5, nombreCliente: 'Carlos Ramírez', idDireccion: 8,
+    direccion: 'Av. Hidalgo 120, Col. Centro, Texcoco, C.P. 56100', idMedioContacto: 3, medioContacto: 'Teléfono',
+    idEmpleado: 4, nombreEmpleado: 'María López', idEstatusPago: 3, estatusPago: 'Sin pagar', idMetodo: 1,
+    metodoPago: 'Efectivo', idDisponibilidad: null, disponibilidad: null,
+    pantallas: [{ idPantalla: 1, tamanoPantallas: '49-55', muroFirme: 1000, plafonFalso: 0, techo: 0, desmontaje: 0, total: 1000 }],
+    materiales: [{ idMaterial: 1, idProducto: 7, descripcion: 'Cable HDMI', cantidad: 2, precioUnitario: 150, total: 300 }],
+    soportes: [], tecnicos: [] as { idEmpleado: number; nombre: string }[],
+  };
+
+  it('guarda la orden con ids, sin filas vacías ni totales, y luego asigna los técnicos', async () => {
+    await capturarOrden();
+    expect(component.totalPagar).toBe(1508);
+    const guardado = component.guardar();
+    await new Promise(r => setTimeout(r));
+
+    const post = http.expectOne(`${API}/ordenes-servicio`);
+    expect(post.request.body).toEqual(expect.objectContaining({
+      idCliente: 5, idDireccion: 8, idMedioContacto: 3, idEmpleado: 4, idEstatusPago: 3, idMetodo: 1,
+      idDisponibilidad: null, ivaServicioTasa: 0.16, horaInstalacion: '10:00',
+    }));
+    expect(post.request.body.pantallas.length).toBe(1);
+    expect(post.request.body.materiales).toEqual([{ idProducto: 7, descripcion: 'Cable HDMI', cantidad: 2, precioUnitario: 150 }]);
+    expect(post.request.body.soportes).toEqual([]);
+    expect(post.request.body.total).toBeUndefined();
+    post.flush({ mensaje: 'ok', datos: ordenServidor });
+    await new Promise(r => setTimeout(r));
+
+    const put = http.expectOne(`${API}/ordenes-servicio/30/tecnicos`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ idEmpleados: [1, 9] });
+    put.flush({ mensaje: 'ok', datos: { ...ordenServidor, tecnicos: [{ idEmpleado: 1, nombre: 'Juan Pérez' }, { idEmpleado: 9, nombre: 'Técnico sin sucursal' }] } });
+    await guardado;
+
+    expect(component.guardadoOk).toBe(true);
+    expect(component.registroForm.disabled).toBe(true);
+    expect(component.registroForm.getRawValue().folio).toBe('PL-0009');
+
+    component.abrirPdf();
+    expect(component.datosPdf).toEqual(expect.objectContaining({
+      folio: 'PL-0009', telefono: '5512345678', colonia: 'Centro', tecnicos: ['Juan Pérez', 'Técnico sin sucursal'],
+    }));
+    expect(component.datosPdf.totales.total).toBe(1508);
+  });
+
+  it('si fallan los técnicos la orden queda guardada y no se vuelve a crear', async () => {
+    await capturarOrden();
+    const guardado = component.guardar();
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/ordenes-servicio`).flush({ mensaje: 'ok', datos: ordenServidor });
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/ordenes-servicio/30/tecnicos`).flush(null, { status: 500, statusText: 'Error' });
+    await guardado;
+
+    expect(component.guardadoOk).toBe(true);
+    await component.guardar();
+    http.expectNone(`${API}/ordenes-servicio`);
+  });
 });
 
 describe('calcularTotales (orden de servicio)', () => {

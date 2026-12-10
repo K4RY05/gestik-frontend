@@ -31,7 +31,9 @@
     <div class="alerta-lista"><button type="button" (click)="cargar()">Reintentar</button></div>
   </div>
 
-  <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">Registro guardado correctamente.</div>
+  <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
+    <span>Orden {{ ordenGuardada?.folio }} guardada. Los importes son los que confirmó el servidor.</span>
+  </div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
     <strong>Faltan {{ faltantes.length }} dato{{ faltantes.length > 1 ? 's' : '' }} para guardar</strong>
@@ -249,14 +251,14 @@
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaServicio(i)"
-                      [disabled]="datosServicio.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
+                      [disabled]="guardadoOk || datosServicio.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="pie-tabla">
-      <button type="button" class="btn-agregar" (click)="addFilaServicio()">+ Agregar fila</button>
+      <button type="button" class="btn-agregar" (click)="addFilaServicio()" [disabled]="guardadoOk">+ Agregar fila</button>
       <div class="linea-iva">
         <label for="iva-servicio">I.V.A.</label>
         <select id="iva-servicio" formControlName="ivaServicio" class="sel-iva">
@@ -285,14 +287,14 @@
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaMaterial(i)"
-                      [disabled]="materiales.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
+                      [disabled]="guardadoOk || materiales.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="pie-tabla">
-      <button type="button" class="btn-agregar" (click)="addFilaMaterial()">+ Agregar fila</button>
+      <button type="button" class="btn-agregar" (click)="addFilaMaterial()" [disabled]="guardadoOk">+ Agregar fila</button>
       <div class="linea-iva">
         <label for="iva-material">I.V.A.</label>
         <select id="iva-material" formControlName="ivaMaterial" class="sel-iva">
@@ -334,14 +336,14 @@
             <td data-label="Total" class="num total-celda">{{ fila.get('total')?.value | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaSoporte(i)"
-                      [disabled]="soportes.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
+                      [disabled]="guardadoOk || soportes.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="pie-tabla">
-      <button type="button" class="btn-agregar" (click)="addFilaSoporte()">+ Agregar fila</button>
+      <button type="button" class="btn-agregar" (click)="addFilaSoporte()" [disabled]="guardadoOk">+ Agregar fila</button>
       <div class="linea-iva">
         <span class="lbl-sub">Subtotal</span>
         <output class="monto monto-fuerte">{{ totSoportes.total | currency:'MXN':'symbol-narrow':'1.2-2' }}</output>
@@ -388,13 +390,13 @@
 
         <dl class="resumen">
           <div><dt>Subtotal</dt><dd>{{ subtotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
-          <div><dt>I.V.A. (estimado)</dt><dd>{{ ivaTotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
-          <div class="resumen-total"><dt>Total a pagar (estimado)</dt><dd>{{ totalPagar | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
+          <div><dt>I.V.A.<ng-container *ngIf="!guardadoOk"> (estimado)</ng-container></dt><dd>{{ ivaTotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
+          <div class="resumen-total"><dt>Total a pagar<ng-container *ngIf="!guardadoOk"> (estimado)</ng-container></dt><dd>{{ totalPagar | currency:'MXN':'symbol-narrow':'1.2-2' }}</dd></div>
 
           <div>
             <dt><label for="f-anticipo">Anticipo / pagado</label></dt>
             <dd class="dd-multi">
-              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totalPagar">Pagó todo</button>
+              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totalPagar || guardadoOk">Pagó todo</button>
               <input id="f-anticipo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
                      formControlName="anticipo"
                      [class.is-invalid]="invalido('anticipo') || registroForm.hasError('anticipoMayor') || registroForm.hasError('estatusAnticipo')">
@@ -434,7 +436,8 @@
       <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
-      <button type="button" class="btn btn-orden" (click)="abrirPdf()" [disabled]="!guardadoOk">Orden de servicio</button>
+      <button type="button" class="btn btn-orden" (click)="abrirPdf()" [disabled]="!guardadoOk">Imprimir</button>
+      <button type="button" class="btn btn-orden" *ngIf="guardadoOk" (click)="nuevo()">Capturar otro</button>
       <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
     </div>
   </div>
