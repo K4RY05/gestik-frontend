@@ -131,13 +131,18 @@
         </div>
 
         <!-- Cliente elegido -->
-        <p class="span-2 cliente-elegido" *ngIf="clienteElegido as c" role="status">
-          <b>{{ c.nombre }}</b><span *ngIf="c.empresa"> · {{ c.empresa }}</span><span *ngIf="c.correo"> · {{ c.correo }}</span>
-        </p>
+        <div class="span-2 cliente-elegido" *ngIf="clienteElegido as c" role="status">
+          <p><b>{{ c.nombre }}</b><span *ngIf="c.empresa"> · {{ c.empresa }}</span><span *ngIf="c.correo"> · {{ c.correo }}</span></p>
+          <button type="button" class="link" *ngIf="!cd.corrigiendoCliente()" (click)="cd.corregirCliente()" [disabled]="guardadoOk">Corregir datos</button>
+          <ng-container *ngIf="cd.corrigiendoCliente()">
+            <small class="ayuda aviso-folios" role="status">{{ cd.foliosCliente() === null ? 'Contando sus folios…' : 'Se actualizará en ' + cd.foliosCliente() + (cd.foliosCliente() === 1 ? ' folio' : ' folios') + ', también en los ya impresos.' }}</small>
+            <button type="button" class="link" (click)="cd.cancelarCorreccionCliente()" [disabled]="guardadoOk">Cancelar corrección</button>
+          </ng-container>
+        </div>
 
-        <!-- Cliente nuevo -->
-        <ng-container *ngIf="clienteNuevo">
-          <p class="span-2 ayuda" *ngIf="!coincidencias().length && !guardadoOk">No hay clientes con este teléfono: captura sus datos y se registrará al guardar.</p>
+        <!-- Cliente nuevo o corrección de sus datos -->
+        <ng-container *ngIf="clienteNuevo || cd.corrigiendoCliente()">
+          <p class="span-2 ayuda" *ngIf="clienteNuevo && !coincidencias().length && !guardadoOk">No hay clientes con este teléfono: captura sus datos y se registrará al guardar.</p>
 
           <div class="field span-2" [class.is-invalid]="invalido('nombre')" [class.is-valid]="valido('nombre')">
             <label for="f-nombre">Nombre <b class="req">*</b></label>
@@ -176,7 +181,15 @@
 
         <p class="span-2 ayuda" *ngIf="!clienteElegido && !clienteNuevo">Primero indica el teléfono del cliente.</p>
 
-        <ng-container *ngIf="direccionNueva">
+        <div class="span-2 acciones-direccion" *ngIf="!direccionNueva && registroForm.get('idDireccion')?.value">
+          <button type="button" class="link" *ngIf="!cd.editandoDireccion()" (click)="cd.editarDireccion()" [disabled]="guardadoOk">Editar dirección</button>
+          <ng-container *ngIf="cd.editandoDireccion()">
+            <small class="ayuda" role="status">Cambia solo lo necesario. Los folios anteriores conservan la dirección que tenían.</small>
+            <button type="button" class="link" (click)="cd.cancelarEdicionDireccion()" [disabled]="guardadoOk">Cancelar edición</button>
+          </ng-container>
+        </div>
+
+        <ng-container *ngIf="direccionNueva || cd.editandoDireccion()">
           <div class="field" [class.is-invalid]="invalido('colonia')" [class.is-valid]="valido('colonia')">
             <label for="f-colonia">Colonia <b class="req">*</b></label>
             <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off" maxlength="75">

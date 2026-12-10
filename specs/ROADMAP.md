@@ -7,8 +7,9 @@
 | 03 | [personal](03-personal/spec.md) | Empleados, usuarios y roles | Completo | Verificada |
 | 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Verificada |
 | 05 | [ordenes-servicio](05-ordenes-servicio/spec.md) | Alta de orden con técnicos, panel del vendedor (órdenes y entregas: PDF, técnicos, cancelar) y panel del instalador con comprobante | Completo | Verificada |
-| 06 | edicion-folios | Editar órdenes y entregas guardadas (`PUT`) | Completo | Pendiente |
-| 07 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
+| 06 | [edicion-folios](06-edicion-folios/spec.md) | Editar órdenes y entregas guardadas (`PUT`) en el mismo formulario; corregir cliente y dirección con aviso | Completo | Aprobada |
+| 07 | historial-cambios | Ver quién cambió qué y cuándo en cada folio (requiere la spec 16 del backend) | Completo | Pendiente |
+| 08 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
 
 ## Diferencias front ↔ API (resolver en su spec)
 
@@ -23,4 +24,5 @@
 | 04, 05 | IVA en porcentaje (16) | Tasa decimal (0.16) |
 | 05 | Soportes con descripción libre | `Fijo`, `Inclinable`, `Articulado`, `Pedestal`, `Techo` |
 | 05 | El instalador captura un número de ticket | No existe ese campo → comprobante en archivo (spec 10 del backend) |
-| 05, 07 | Estatus de orden (pendiente, completada, cancelada) | No existe → estado derivado de técnicos y fecha; tampoco hay endpoint de métricas |
+| 07 | Se pide un historial de cambios | No existe → spec 16 del backend (tabla, registro y `GET …/historial`) |
+| 05, 08 | Estatus de orden (pendiente, completada, cancelada) | No existe → estado derivado de técnicos y fecha; tampoco hay endpoint de métricas |
