@@ -29,6 +29,17 @@ export interface MetodoPago { idMetodo: number; tipo: string; }
 export interface EstatusPago { idEstatusPago: number; nombre: string; }
 export interface Producto { idProducto: number; nombre: string; precio: number; }
 export interface Cliente { idCliente: number; nombre: string; empresa: string | null; telefono: string; correo: string | null; }
+export interface DetalleEntrega {
+  idDetalle: number; idProducto: number | null; descripcion: string; cantidad: number; precioUnitario: number; importe: number;
+}
+/** EntregaDTO de la API (solo los campos que usa esta pantalla). */
+export interface Entrega {
+  idEntrega: number; folio: string; fecha: string; tipoEntrega: string; fechaEntrega: string;
+  subtotal: number; descuento: number; costoEnvio: number; tasaIva: number; iva: number; total: number;
+  anticipo: number; saldo: number; detalle: DetalleEntrega[];
+}
+interface Respuesta<T> { mensaje: string; datos: T; }
+
 export interface Direccion {
   idDireccion: number; direccion: string; colonia: string; ciudad: string; cp: string; referencias: string | null; idCliente: number;
 }
@@ -171,6 +182,11 @@ export class Delivery implements OnInit {
   readonly buscandoCliente = signal(false);
   readonly direcciones = signal<Direccion[]>([]);
   private telefonoBuscado = '';
+  /** Lo ya creado en un intento anterior: reintentar no lo duplica (RF-04-07). */
+  private clienteCreado: number | null = null;
+  private direccionCreada: number | null = null;
+  /** Respuesta de POST /entregas; mientras exista, el formulario es de solo lectura. */
+  entregaGuardada: Entrega | null = null;
 
   readonly tiposEntrega = [
     { v: 'Domicilio', t: 'A domicilio' },
@@ -457,6 +473,7 @@ export class Delivery implements OnInit {
 
   private async alCambiarCliente(id: unknown): Promise<void> {
     const f = this.registroForm;
+    this.clienteCreado = null;
     const elegido = this.clienteElegido;
     const datos = ['nombre', 'empresa', 'correo'];
     if (id === 'nuevo') {
@@ -482,6 +499,7 @@ export class Delivery implements OnInit {
 
   /** Una dirección existente llena los campos (los usa el PDF); una nueva los deja en blanco. */
   private alCambiarDireccion(id: unknown): void {
+    this.direccionCreada = null;
     const d = this.direcciones().find(x => x.idDireccion === id);
     this.registroForm.patchValue({
       direccion: d?.direccion ?? '', colonia: d?.colonia ?? '', ciudad: d?.ciudad ?? '',
@@ -512,6 +530,7 @@ export class Delivery implements OnInit {
   // ==========================================
   crearFilaProducto(): FormGroup {
     return this.fb.group({
+      idProducto: [null as number | null],
       cantidad: [null as number | null],
       descripcion: [''],
       precio: [null as number | null]
@@ -533,15 +552,15 @@ export class Delivery implements OnInit {
   alEscribirProducto(ev: Event, i: number): void {
     const fila = this.productos.at(i);
     const desc = ((ev.target as HTMLInputElement).value ?? '').trim();
-    if (!desc) return;
-
-    const cambios: { cantidad?: number; precio?: number } = {};
-    if (!n(fila.get('cantidad')?.value)) cambios.cantidad = 1;
 
     const prod = this.catalogoProductos().find(p => p.nombre.toLowerCase() === desc.toLowerCase());
+    // Solo se liga al catálogo si coincide exacto; escrito a mano va sin producto
+    const cambios: { idProducto: number | null; cantidad?: number; precio?: number } = { idProducto: prod?.idProducto ?? null };
+    if (!desc) { fila.patchValue(cambios); return; }
+    if (!n(fila.get('cantidad')?.value)) cambios.cantidad = 1;
     if (prod && prod.precio > 0 && vacio(fila.get('precio')?.value)) cambios.precio = prod.precio;
 
-    if (Object.keys(cambios).length) fila.patchValue(cambios);
+    fila.patchValue(cambios);
   }
 
   /** Importe de una fila (cantidad por precio). */
@@ -618,6 +637,7 @@ export class Delivery implements OnInit {
 
   private recalcular(): void {
     const f = this.registroForm;
+    if (this.entregaGuardada) return; // ya mandan los importes del servidor
     const totalPrevio = this.totales.total;
     this.totales = calcularTotales(f.value);
 
@@ -749,8 +769,79 @@ export class Delivery implements OnInit {
     };
   }
 
+  /** Filas completas del detalle, con la forma que pide la API. */
+  private detalle() {
+    return this.productos.getRawValue()
+      .filter((r: any) => n(r.cantidad) > 0 && String(r.descripcion ?? '').trim())
+      .map((r: any) => ({
+        idProducto: r.idProducto ?? null,
+        descripcion: String(r.descripcion).trim(),
+        cantidad: n(r.cantidad),
+        precioUnitario: n(r.precio),
+      }));
+  }
+
+  /** Cuerpo de POST /entregas. No lleva folio, fecha ni importes calculados (RN-04-02). */
+  armarEntrega(idCliente: number, idDireccion: number | null) {
+    const v = this.registroForm.getRawValue();
+    const t = calcularTotales(v);
+    return {
+      tipoEntrega: v.tipoEntrega,
+      fechaEntrega: v.fechaEntrega,
+      observaciones: String(v.observaciones ?? '').trim() || null,
+      descuento: t.descuento,
+      costoEnvio: t.envio,
+      tasaIva: TASA_IVA,
+      anticipo: t.anticipo,
+      idCliente,
+      idVendedor: v.vendedor,
+      idMedioContacto: v.medioVenta,
+      idSucursalSalida: v.sucursalSalida,
+      idSucursalEntrega: this.esSucursal ? v.sucursalEntrega : null,
+      idDireccion: this.requiereDomicilio ? idDireccion : null,
+      idMetodo: v.formaPago,
+      idEstatusPago: v.disponibilidad,
+      detalle: this.detalle(),
+    };
+  }
+
+  /** Crea el cliente nuevo si hace falta y devuelve su id. */
+  private async asegurarCliente(): Promise<number> {
+    const v = this.registroForm.getRawValue();
+    if (v.idCliente !== 'nuevo') return v.idCliente;
+    // shortcut: si tras un intento fallido se corrigen nombre o correo, se reutiliza el cliente ya creado; editarlo es otra spec
+    if (this.clienteCreado == null) {
+      const res = await firstValueFrom(this.http.post<Respuesta<Cliente>>(`${API}/clientes`, {
+        nombre: String(v.nombre).trim(),
+        empresa: String(v.empresa ?? '').trim() || null,
+        telefono: v.telefono,
+        correo: String(v.correo ?? '').trim() || null,
+      }));
+      this.clienteCreado = res.datos.idCliente;
+    }
+    return this.clienteCreado;
+  }
+
+  /** Crea la dirección nueva si hace falta y devuelve su id (null si la entrega es en sucursal). */
+  private async asegurarDireccion(idCliente: number): Promise<number | null> {
+    if (!this.requiereDomicilio) return null;
+    const v = this.registroForm.getRawValue();
+    if (v.idDireccion !== 'nueva') return v.idDireccion;
+    if (this.direccionCreada == null) {
+      const res = await firstValueFrom(this.http.post<Respuesta<Direccion>>(`${API}/clientes/${idCliente}/direcciones`, {
+        direccion: String(v.direccion).trim(),
+        colonia: String(v.colonia).trim(),
+        ciudad: String(v.ciudad).trim(),
+        cp: v.cp,
+        referencias: String(v.referencias ?? '').trim() || null,
+      }));
+      this.direccionCreada = res.datos.idDireccion;
+    }
+    return this.direccionCreada;
+  }
+
   async guardar(): Promise<void> {
-    if (this.guardando()) return;
+    if (this.guardando() || this.entregaGuardada) return;
     this.intentoEnvio = true;
     this.guardadoOk = false;
     this.recalcular();
@@ -762,10 +853,33 @@ export class Delivery implements OnInit {
       return;
     }
 
-    // shortcut: aún no se envía a la API; T04 de la spec 04 agrega el POST
+    this.guardando.set(true);
+    try {
+      const idCliente = await this.asegurarCliente();
+      const idDireccion = await this.asegurarDireccion(idCliente);
+      const res = await firstValueFrom(this.http.post<Respuesta<Entrega>>(`${API}/entregas`, this.armarEntrega(idCliente, idDireccion)));
+      this.mostrarGuardada(res.datos);
+    } catch {
+      // El interceptor ya avisó; el formulario queda como estaba para corregir y reintentar
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  /** Folio, fecha e importes oficiales; el formulario queda de solo lectura. */
+  private mostrarGuardada(e: Entrega): void {
     this.recordar(this.registroForm.getRawValue());
+    this.entregaGuardada = e;
+    this.registroForm.patchValue({ folio: e.folio, fecha: e.fecha }, { emitEvent: false });
+    this.registroForm.disable({ emitEvent: false });
+    this.totales = {
+      subtotal: n(e.subtotal), descuento: n(e.descuento), envio: n(e.costoEnvio), iva: n(e.iva),
+      total: n(e.total), anticipo: n(e.anticipo), saldo: n(e.saldo),
+    };
+    this.faltantes = [];
+    this.progreso = 100;
     this.guardadoOk = true;
-    this.toast.exito('¡Listo! Entrega guardada', 'El formato de entrega quedó guardado correctamente.');
+    this.toast.exito(`¡Listo! Entrega ${e.folio} guardada`, 'El servidor confirmó el folio y los importes.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -780,6 +894,10 @@ export class Delivery implements OnInit {
 
   /** Limpia el formulario para capturar otro, conservando sucursal y vendedor. */
   nuevo(): void {
+    this.entregaGuardada = null;
+    this.clienteCreado = null;
+    this.direccionCreada = null;
+    this.registroForm.enable({ emitEvent: false });
     this.productos.clear({ emitEvent: false });
     for (let i = 0; i < FILAS_INICIALES; i++) this.productos.push(this.crearFilaProducto(), { emitEvent: false });
 
@@ -788,6 +906,7 @@ export class Delivery implements OnInit {
     this.coincidencias.set([]);
     this.direcciones.set([]);
     this.registroForm.reset(this.valoresBase());
+    ['folio', 'fecha', 'nombre', 'empresa', 'correo'].forEach(k => this.registroForm.get(k)!.disable({ emitEvent: false }));
     this.actualizarCondicionales();
 
     this.pdfDatos = null;

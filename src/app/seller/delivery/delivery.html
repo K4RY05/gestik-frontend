@@ -33,7 +33,7 @@
   </div>
 
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
-    <span>Formato de entrega guardado correctamente.</span>
+    <span>Entrega {{ entregaGuardada?.folio }} guardada. Los importes son los que confirmó el servidor.</span>
     <button type="button" class="btn-nuevo" (click)="nuevo()">Capturar otro</button>
   </div>
 
@@ -112,7 +112,7 @@
               <span>{{ c.nombre }}<ng-container *ngIf="c.empresa"> · {{ c.empresa }}</ng-container></span>
             </label>
           </div>
-          <button type="button" class="link" (click)="otroCliente()">Es otro cliente</button>
+          <button type="button" class="link" (click)="otroCliente()" [disabled]="guardadoOk">Es otro cliente</button>
           <small class="msg" *ngIf="invalido('idCliente')">{{ mensaje('idCliente') }}</small>
         </div>
 
@@ -169,8 +169,8 @@
         <label for="f-fechaEntrega">Fecha de entrega <b class="req">*</b></label>
         <div class="fecha-fila">
           <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="hoy">
-          <button type="button" class="atajo" (click)="fijarEntrega(0)">Hoy</button>
-          <button type="button" class="atajo" (click)="fijarEntrega(1)">Mañana</button>
+          <button type="button" class="atajo" (click)="fijarEntrega(0)" [disabled]="guardadoOk">Hoy</button>
+          <button type="button" class="atajo" (click)="fijarEntrega(1)" [disabled]="guardadoOk">Mañana</button>
         </div>
         <small class="msg" *ngIf="invalido('fechaEntrega')">{{ mensaje('fechaEntrega') }}</small>
       </div>
@@ -281,14 +281,14 @@
             <td data-label="Importe" class="num total-celda">{{ importe(fila) | currency:'MXN':'symbol-narrow' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaProducto(i)"
-                      [disabled]="productos.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
+                      [disabled]="productos.length === 1 || guardadoOk" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="pie-tabla">
-      <button type="button" class="btn-agregar" (click)="addFilaProducto()">+ Agregar fila</button>
+      <button type="button" class="btn-agregar" (click)="addFilaProducto()" [disabled]="guardadoOk">+ Agregar fila</button>
       <div class="linea-iva">
         <span class="lbl-sub">Subtotal</span>
         <output class="monto monto-fuerte">{{ totales.subtotal | currency:'MXN':'symbol-narrow' }}</output>
@@ -368,7 +368,7 @@
           <div>
             <dt><label for="f-anticipo">Anticipo / pagado</label></dt>
             <dd class="dd-multi">
-              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totales.total">Pagó todo</button>
+              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totales.total || guardadoOk">Pagó todo</button>
               <input id="f-anticipo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
                      formControlName="anticipo" [class.is-invalid]="invalido('anticipo') || registroForm.hasError('anticipoMayor')">
             </dd>
@@ -404,7 +404,7 @@
     <div class="barra-total"><span>Total a pagar</span>{{ totales.total | currency:'MXN':'symbol-narrow' }}</div>
     <div class="barra-total barra-saldo"><span>Saldo</span>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</div>
     <div class="acciones">
-      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga()" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
       <button type="button" class="btn btn-orden" (click)="imprimir()">Imprimir</button>

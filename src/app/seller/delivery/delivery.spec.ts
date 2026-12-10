@@ -143,6 +143,89 @@ describe('Delivery', () => {
     expect(f.get('nombre')!.value).toBe('');
     expect(f.get('nombre')!.enabled).toBe(true);
   });
+
+  /** Llena un formato de envío para un cliente nuevo con una fila del catálogo. */
+  async function llenarClienteNuevo() {
+    await responderCatalogos();
+    const f = component.registroForm;
+    f.patchValue({ medioVenta: 3, tipoEntrega: 'Envio', fechaEntrega: '2099-01-01', formaPago: 4 });
+    f.get('telefono')!.setValue('5500000000');
+    http.expectOne(r => r.url === `${API}/clientes`).flush([]);
+    await espera();
+    f.patchValue({ nombre: ' ZZ-prueba ', correo: '', direccion: 'Calle 1', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100' });
+    const input = document.createElement('input');
+    input.value = 'nb-x200';
+    component.productos.at(0).patchValue({ descripcion: 'nb-x200' }); // lo hace el formControlName del campo
+    component.alEscribirProducto({ target: input } as unknown as Event, 0);
+    f.get('disponibilidad')!.setValue(3);
+    const malos = Object.keys(f.controls).filter(k => f.get(k)!.invalid);
+    expect([malos, f.errors]).toEqual([[], null]);
+  }
+
+  const guardada = {
+    idEntrega: 10, folio: 'PL-0007', fecha: '2026-12-10', tipoEntrega: 'Envio', fechaEntrega: '2099-01-01',
+    subtotal: 199.99, descuento: 0, costoEnvio: 0, tasaIva: 0.16, iva: 32, total: 231.99, anticipo: 0, saldo: 231.99, detalle: [],
+  };
+
+  it('guarda cliente, dirección y entrega en orden con el cuerpo de la API', async () => {
+    await llenarClienteNuevo();
+    const promesa = component.guardar();
+
+    const cliente = http.expectOne(r => r.method === 'POST' && r.url === `${API}/clientes`);
+    expect(cliente.request.body).toEqual({ nombre: 'ZZ-prueba', empresa: null, telefono: '5500000000', correo: null });
+    cliente.flush({ mensaje: 'ok', datos: { idCliente: 50 } });
+    await espera();
+
+    const dir = http.expectOne(`${API}/clientes/50/direcciones`);
+    expect(dir.request.body).toEqual({ direccion: 'Calle 1', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100', referencias: null });
+    dir.flush({ mensaje: 'ok', datos: { idDireccion: 70 } });
+    await espera();
+
+    const entrega = http.expectOne(`${API}/entregas`);
+    expect(entrega.request.body).toEqual({
+      tipoEntrega: 'Envio', fechaEntrega: '2099-01-01', observaciones: null, descuento: 0, costoEnvio: 0, tasaIva: 0.16,
+      anticipo: 0, idCliente: 50, idVendedor: 4, idMedioContacto: 3, idSucursalSalida: 2, idSucursalEntrega: null,
+      idDireccion: 70, idMetodo: 4, idEstatusPago: 3,
+      detalle: [{ idProducto: 1, descripcion: 'nb-x200', cantidad: 1, precioUnitario: 199.99 }],
+    });
+    entrega.flush({ mensaje: 'ok', datos: guardada });
+    await promesa;
+    fixture.detectChanges();
+
+    expect(component.registroForm.getRawValue().folio).toBe('PL-0007');
+    expect(component.totales.total).toBe(231.99);
+    expect(component.registroForm.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Entrega PL-0007 guardada');
+  });
+
+  it('si la entrega falla, al reintentar no vuelve a crear cliente ni dirección', async () => {
+    await llenarClienteNuevo();
+    let promesa = component.guardar();
+    http.expectOne(r => r.method === 'POST' && r.url === `${API}/clientes`).flush({ mensaje: 'ok', datos: { idCliente: 50 } });
+    await espera();
+    http.expectOne(`${API}/clientes/50/direcciones`).flush({ mensaje: 'ok', datos: { idDireccion: 70 } });
+    await espera();
+    http.expectOne(`${API}/entregas`).flush({ mensaje: 'Datos inválidos' }, { status: 400, statusText: 'Bad Request' });
+    await promesa;
+    expect(component.registroForm.enabled).toBe(true);
+
+    promesa = component.guardar();
+    await espera();
+    const otra = http.expectOne(`${API}/entregas`);
+    expect(otra.request.body.idCliente).toBe(50);
+    expect(otra.request.body.idDireccion).toBe(70);
+    otra.flush({ mensaje: 'ok', datos: guardada });
+    await promesa;
+    http.verify();
+  });
+
+  it('una descripción escrita a mano va sin idProducto', async () => {
+    await responderCatalogos();
+    const input = document.createElement('input');
+    input.value = 'Soporte especial';
+    component.alEscribirProducto({ target: input } as unknown as Event, 0);
+    expect(component.productos.at(0).value.idProducto).toBeNull();
+  });
 });
 
 describe('calcularTotales', () => {
