@@ -1,5 +1,5 @@
 # Spec 04 — Entregas: catálogos, cliente, dirección y formato de entrega
-**Estado:** Aprobada · **Depende de:** spec 01 y specs 04, 05, 06, 07, 09 y 11 del backend (sin cambios en el backend)
+**Estado:** Implementada · **Depende de:** spec 01 y specs 04, 05, 06, 07, 09 y 11 del backend (sin cambios en el backend)
 
 ## Objetivo
 Que el "Formato de entrega" del vendedor (`/seller/delivery`) guarde en la API. Hoy usa catálogos fijos, cliente y dirección en texto libre y un IVA "incluido" que no coincide con el de la API, y lo que se guarda solo va a la consola. Al terminar, la entrega queda en la BD con folio real y el PDF se imprime con los datos que devolvió el servidor.

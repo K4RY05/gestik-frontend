@@ -5,7 +5,7 @@
 | 01 | [conexion-sesion](01-conexion-sesion/spec.md) | Proxy, `HttpClient`, login, guards por rol, errores | Completo | Verificada |
 | 02 | [productos](02-productos/spec.md) | Productos y categorías | ⚡ | Verificada |
 | 03 | [personal](03-personal/spec.md) | Empleados, usuarios y roles | Completo | Verificada |
-| 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Aprobada |
+| 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Implementada |
 | 05 | ordenes-servicio | Alta de orden, técnicos, listados de vendedor (órdenes y entregas: editar y cancelar) e instalador | Completo | Pendiente |
 | 06 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
 

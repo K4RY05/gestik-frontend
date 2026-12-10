@@ -750,22 +750,23 @@ export class Delivery implements OnInit {
   // ACCIONES
   // ==========================================
 
-  /** Datos del formulario ya depurados, con los nombres de los catálogos que muestra el PDF. */
-  private armarDatos(): any {
+  /** Datos del PDF: lo capturado en pantalla con los nombres de los catálogos, y folio, detalle e importes del servidor. */
+  private armarPdf(e: Entrega): any {
     const v = this.registroForm.getRawValue();
     return {
       ...v,
+      folio: e.folio,
+      fecha: e.fecha,
       sucursalSalida: this.nombreSucursal(v.sucursalSalida),
       sucursalEntrega: this.nombreSucursal(v.sucursalEntrega),
       medioVenta: this.mediosVenta().find(m => m.idMedioContacto === v.medioVenta)?.nombre ?? '',
       formaPago: this.formasPago().find(m => m.idMetodo === v.formaPago)?.tipo ?? '',
       disponibilidad: this.nombreEstatus(v.disponibilidad),
-      productos: this.productos.value.filter((r: any) => n(r.cantidad) > 0 && String(r.descripcion ?? '').trim()),
-      // Montos ya normalizados (el envío queda en 0 si la entrega es en sucursal)
+      productos: e.detalle.map(d => ({ cantidad: d.cantidad, descripcion: d.descripcion, precio: d.precioUnitario })),
       descuento: this.totales.descuento,
       envio: this.totales.envio,
       anticipo: this.totales.anticipo,
-      totales: this.totales
+      totales: this.totales,
     };
   }
 
@@ -916,19 +917,9 @@ export class Delivery implements OnInit {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /** Abre la vista previa del PDF. Si faltan datos, muestra los pendientes como en Guardar. */
+  /** Abre la vista previa del PDF; solo existe con la entrega ya guardada (folio real). */
   imprimir(): void {
-    this.intentoEnvio = true;
-    this.recalcular();
-
-    if (this.registroForm.invalid) {
-      this.registroForm.markAllAsTouched();
-      this.avisarFaltantes();
-      this.irAlSiguiente();
-      return;
-    }
-
-    this.pdfDatos = this.armarDatos();
+    if (this.entregaGuardada) this.pdfDatos = this.armarPdf(this.entregaGuardada);
   }
 
   cerrarPdf(): void {

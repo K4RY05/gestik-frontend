@@ -196,6 +196,20 @@ describe('Delivery', () => {
     expect(component.totales.total).toBe(231.99);
     expect(component.registroForm.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Entrega PL-0007 guardada');
+
+    component.imprimir();
+    expect(component.pdfDatos).toMatchObject({
+      folio: 'PL-0007', sucursalSalida: 'Sucursal Plutarco', medioVenta: 'Teléfono', formaPago: 'Tarjeta de Credito',
+      disponibilidad: 'Sin pagar', totales: { iva: 32, total: 231.99 },
+    });
+  });
+
+  it('no imprime antes de guardar: no hay folio todavía', async () => {
+    await responderCatalogos();
+    const boton: HTMLButtonElement = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) => b.textContent!.includes('Imprimir'));
+    expect(boton.disabled).toBe(true);
+    component.imprimir();
+    expect(component.pdfDatos).toBeNull();
   });
 
   it('si la entrega falla, al reintentar no vuelve a crear cliente ni dirección', async () => {

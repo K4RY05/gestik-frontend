@@ -117,7 +117,7 @@
           <div><dt>Subtotal</dt><dd>{{ mx(datos.totales.subtotal) }}</dd></div>
           <div *ngIf="datos.descuento > 0"><dt>Descuento</dt><dd>- {{ mx(datos.descuento) }}</dd></div>
           <div *ngIf="requiereDomicilio && datos.envio > 0"><dt>Costo de envío</dt><dd>{{ mx(datos.envio) }}</dd></div>
-          <div><dt>I.V.A. incluido ({{ tasaIva }}%)</dt><dd>{{ mx(datos.totales.iva) }}</dd></div>
+          <div><dt>IVA ({{ tasaIva }} %)</dt><dd>{{ mx(datos.totales.iva) }}</dd></div>
           <div class="total"><dt>TOTAL A PAGAR</dt><dd>{{ mx(datos.totales.total) }}</dd></div>
           <div><dt>Anticipo / pagado</dt><dd>{{ mx(datos.anticipo) }}</dd></div>
           <div class="saldo"><dt>SALDO POR COBRAR</dt><dd>{{ mx(datos.totales.saldo) }}</dd></div>
