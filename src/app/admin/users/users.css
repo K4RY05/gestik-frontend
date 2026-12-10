@@ -1,5 +1,6 @@
 /* La estructura del panel (cabecera, tarjetas, tabla, modales) vive en
  * src/styles/panel.css. Aquí solo lo propio de Usuarios. */
+.action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .user-pill {
   padding: 3px 10px;
   border-radius: 6px;

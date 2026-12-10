@@ -4,26 +4,64 @@ import { FormsModule } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { statusTone } from '../../shared/ui/status';
 import { ToastService } from '../../shared/ui/toast/toast.service';
-import { esperarRespuesta } from '../../shared/ui/espera';
+import { Sesion } from '../../auth/sesion';
 
 export interface Rol {
-  id_rol: number;
-  nombre_rol: string;
-  activo_rol: boolean;
+  idRol: number;
+  nombreRol: string;
 }
 
-export interface EmpleadoUsuario {
-  id_empleado: number;
+export interface Sucursal {
+  idSucursal: number;
   nombre: string;
-  sucursal: string;
-  activo_empleado: boolean;
-  id_usuario: number;
-  nombre_usuario: string;
-  password?: string;
-  id_rol: number;
 }
+
+export interface Empleado {
+  idEmpleado: number;
+  nombre: string;
+  correo: string | null;
+  idSucursal: number;
+  nombreSucursal: string;
+  idUsuario: number | null;
+  nombreUsuario: string | null;
+  idRol: number | null;
+  nombreRol: string | null;
+  activo: boolean; // la API no lo manda: sale de en cuál lista viene
+}
+
+/** Lo que captura el formulario único; se reparte entre /empleados y /usuarios. */
+export interface FormularioPersonal {
+  idEmpleado: number;
+  idUsuario: number | null;
+  nombre: string;
+  correo: string;
+  idSucursal: number;
+  idRol: number;
+  nombreUsuario: string;
+  password: string;
+  /** El nombre que ya tiene en la BD: si no cambia, no hace falta consultar su disponibilidad. */
+  nombreUsuarioGuardado: string | null;
+}
+
+interface DatosUsuario {
+  nombreUsuario: string;
+  idRol: number;
+  password?: string;
+}
+
+interface Respuesta<T> {
+  mensaje: string;
+  datos: T;
+}
+
+const API = '/api/v1/gestik';
+// RN-03-01: los mismos patrones que valida la API
+const USUARIO = /^[A-Za-z0-9._-]{3,50}$/;
+const CORREO = /^[^@\s]+@[^@\s][^@\s.]*\.[^@\s]+$/;
 
 @Component({
   selector: 'app-users',
@@ -35,185 +73,219 @@ export interface EmpleadoUsuario {
 export class Users {
   isModalOpen: boolean = false;
   isEditing: boolean = false;
-  isDeleteModalOpen: boolean = false;
-
-  employeeToDelete: EmpleadoUsuario | null = null;
 
   // Retroalimentación visual
   readonly tono = statusTone;
   readonly guardando = signal(false);
-  readonly eliminando = signal(false);
+  readonly cambiandoEstado = signal(false);
+  /** Nombre que la API dijo que ya está ocupado; se muestra junto al campo. */
+  readonly usuarioOcupado = signal<string | null>(null);
+  private readonly sesion = inject(Sesion);
   private readonly toast = inject(ToastService);
-
-  // Las dos únicas sucursales disponibles en el sistema
-  sucursalesDisponibles: string[] = [
-    'Sucursal Central',
-    'Sucursal Norte'
-  ];
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
 
   // Filtros de búsqueda
   searchTerm: string = '';
   selectedRolId: number | '' = '';
-  selectedSucursal: string = '';
+  selectedSucursalId: number | '' = '';
   selectedEstado: string = '';
 
   currentPage: number = 1;
   pageSize: number = 10;
 
-  roles: Rol[] = [
-    { id_rol: 1, nombre_rol: 'Administrador', activo_rol: true },
-    { id_rol: 2, nombre_rol: 'Técnico Instalador', activo_rol: true },
-    { id_rol: 3, nombre_rol: 'Vendedor / Mostrador', activo_rol: true }
-  ];
+  readonly roles = signal<Rol[]>([]);
+  readonly sucursales = signal<Sucursal[]>([]);
+  readonly empleados = signal<Empleado[]>([]);
+  readonly cargando = signal(true);
+  readonly errorCarga = signal(false);
 
-  empleadosList: EmpleadoUsuario[] = [
-    {
-      id_empleado: 1,
-      nombre: 'Carlos Mendoza Ruiz',
-      sucursal: 'Sucursal Central',
-      activo_empleado: true,
-      id_usuario: 101,
-      nombre_usuario: 'cmendoza',
-      id_rol: 1
-    },
-    {
-      id_empleado: 2,
-      nombre: 'Alejandro Morales Torres',
-      sucursal: 'Sucursal Norte',
-      activo_empleado: true,
-      id_usuario: 102,
-      nombre_usuario: 'amorales',
-      id_rol: 2
-    },
-    {
-      id_empleado: 3,
-      nombre: 'Beatriz Vázquez Lara',
-      sucursal: 'Sucursal Central',
-      activo_empleado: true,
-      id_usuario: 103,
-      nombre_usuario: 'bvazquez',
-      id_rol: 3
-    },
-    {
-      id_empleado: 4,
-      nombre: 'David Herrera Gómez',
-      sucursal: 'Sucursal Norte',
-      activo_empleado: false,
-      id_usuario: 104,
-      nombre_usuario: 'dherrera',
-      id_rol: 2
+  form: FormularioPersonal = this.formularioVacio();
+
+  constructor() {
+    this.cargar();
+  }
+
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.errorCarga.set(false);
+    try {
+      const [roles, sucursales, activos, inactivos] = await Promise.all([
+        firstValueFrom(this.http.get<Rol[]>(`${API}/roles`)),
+        firstValueFrom(this.http.get<Sucursal[]>(`${API}/sucursales`)),
+        firstValueFrom(this.http.get<Empleado[]>(`${API}/empleados`)),
+        firstValueFrom(this.http.get<Empleado[]>(`${API}/empleados/inactivos`)),
+      ]);
+      this.roles.set(roles);
+      this.sucursales.set(sucursales);
+      this.empleados.set([
+        ...activos.map(e => ({ ...e, activo: true })),
+        ...inactivos.map(e => ({ ...e, activo: false })),
+      ].sort((a, b) => a.idEmpleado - b.idEmpleado));
+      this.currentPage = Math.min(this.currentPage, this.totalPages);
+    } catch {
+      this.errorCarga.set(true);
+    } finally {
+      this.cargando.set(false);
     }
-  ];
-
-  currentEmployee: EmpleadoUsuario = this.getEmptyEmployee();
+  }
 
   get countActivos(): number {
-    return this.empleadosList.filter(e => e.activo_empleado).length;
+    return this.empleados().filter(e => e.activo).length;
   }
 
   openCreateModal(): void {
     this.isEditing = false;
-    this.currentEmployee = this.getEmptyEmployee();
+    this.form = this.formularioVacio();
+    this.usuarioOcupado.set(null);
     this.isModalOpen = true;
   }
 
-  openEditModal(empleado: EmpleadoUsuario): void {
+  openEditModal(e: Empleado): void {
     this.isEditing = true;
-    this.currentEmployee = { ...empleado, password: '' };
+    this.form = {
+      idEmpleado: e.idEmpleado,
+      idUsuario: e.idUsuario,
+      nombre: e.nombre,
+      correo: e.correo ?? '',
+      idSucursal: e.idSucursal,
+      idRol: e.idRol ?? this.roles()[0]?.idRol ?? 0,
+      nombreUsuario: e.nombreUsuario ?? '',
+      password: '',
+      nombreUsuarioGuardado: e.nombreUsuario,
+    };
+    this.usuarioOcupado.set(null);
     this.isModalOpen = true;
   }
 
   closeModal(): void {
     this.isModalOpen = false;
     this.isEditing = false;
-    this.currentEmployee = this.getEmptyEmployee();
+    this.form = this.formularioVacio(); // RN-03-04: la contraseña no se queda en memoria
   }
 
-  async saveEmployee(event: Event): Promise<void> {
-    event.preventDefault();
+  // --- Validación (RN-03-01) ---
+  get nombreValido(): boolean {
+    const nombre = this.form.nombre.trim();
+    return !!nombre && nombre.length <= 75;
+  }
 
-    if (
-      this.guardando() ||
-      !this.currentEmployee.nombre.trim() ||
-      !this.currentEmployee.sucursal.trim() ||
-      !this.currentEmployee.nombre_usuario.trim() ||
-      (!this.isEditing && !this.currentEmployee.password?.trim())
-    ) {
-      return;
-    }
+  get correoValido(): boolean {
+    const correo = this.form.correo.trim();
+    return !correo || (correo.length <= 120 && CORREO.test(correo));
+  }
+
+  get usuarioValido(): boolean {
+    return USUARIO.test(this.form.nombreUsuario.trim());
+  }
+
+  /** Obligatoria al crear el acceso; al editar uno que ya existe, en blanco conserva la actual. */
+  get passwordValida(): boolean {
+    const password = this.form.password;
+    if (!password) return this.isEditing && this.form.idUsuario !== null;
+    return password.length >= 8 && password.length <= 72 && /\S/.test(password);
+  }
+
+  get datosValidos(): boolean {
+    return this.nombreValido && this.correoValido && this.usuarioValido && this.passwordValida &&
+      !!this.form.idSucursal && !!this.form.idRol;
+  }
+
+  // --- Alta y edición (RF-03-03, RF-03-04) ---
+  async guardar(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.guardando() || !this.datosValidos) return;
+
+    const f = this.form;
+    const editando = this.isEditing;
+    const nombre = f.nombre.trim();
+    const empleado = { nombre, correo: f.correo.trim() || null, idSucursal: f.idSucursal };
+    const usuario: DatosUsuario = {
+      nombreUsuario: f.nombreUsuario.trim(),
+      idRol: f.idRol,
+      ...(f.password ? { password: f.password } : {}),
+    };
 
     this.guardando.set(true);
-    await esperarRespuesta();
-    this.guardando.set(false);
-    const editando = this.isEditing;
-    const nombre = this.currentEmployee.nombre.trim();
-
-    if (this.isEditing) {
-      const index = this.empleadosList.findIndex(e => e.id_empleado === this.currentEmployee.id_empleado);
-      if (index !== -1) {
-        this.empleadosList[index] = {
-          ...this.currentEmployee,
-          nombre: this.currentEmployee.nombre.trim(),
-          nombre_usuario: this.currentEmployee.nombre_usuario.trim().toLowerCase()
-        };
-      }
-    } else {
-      const nextIdEmp = this.empleadosList.length > 0 
-        ? Math.max(...this.empleadosList.map(e => e.id_empleado)) + 1 
-        : 1;
-      const nextIdUser = this.empleadosList.length > 0
-        ? Math.max(...this.empleadosList.map(e => e.id_usuario)) + 1
-        : 101;
-
-      this.empleadosList.unshift({
-        ...this.currentEmployee,
-        id_empleado: nextIdEmp,
-        id_usuario: nextIdUser,
-        nombre: this.currentEmployee.nombre.trim(),
-        nombre_usuario: this.currentEmployee.nombre_usuario.trim().toLowerCase()
-      });
+    try {
+      await (editando ? this.editar(f, empleado, usuario) : this.registrar(empleado, usuario));
+    } catch {
+      return; // el interceptor ya avisó; el formulario queda abierto con lo capturado
+    } finally {
+      this.guardando.set(false);
     }
 
     this.closeModal();
     this.resetPagination();
     this.toast.exito(
       editando ? 'Cambios guardados' : 'Trabajador registrado',
-      editando ? `Se actualizaron los datos de ${nombre}.` : `${nombre} ya aparece en el listado.`
+      editando ? `Se actualizaron los datos de ${nombre}.` : `${nombre} ya puede entrar al sistema.`
     );
+    await this.cargar();
   }
 
-  openDeleteModal(empleado: EmpleadoUsuario): void {
-    this.employeeToDelete = empleado;
-    this.isDeleteModalOpen = true;
-  }
-
-  closeDeleteModal(): void {
-    this.employeeToDelete = null;
-    this.isDeleteModalOpen = false;
-  }
-
-  async confirmDelete(): Promise<void> {
-    if (this.eliminando()) return;
-    const nombre = this.employeeToDelete?.nombre;
-    this.eliminando.set(true);
-    await esperarRespuesta();
-    this.eliminando.set(false);
-    if (this.employeeToDelete) {
-      this.empleadosList = this.empleadosList.filter(e => e.id_empleado !== this.employeeToDelete!.id_empleado);
+  /** RF-03-03 paso 1: si el nombre ya está ocupado no se escribe nada en la BD. */
+  private async asegurarDisponible(nombreUsuario: string): Promise<void> {
+    const { disponible } = await firstValueFrom(this.http.get<{ disponible: boolean }>(
+      `${API}/usuarios/disponible`, { params: { nombreUsuario } }));
+    if (!disponible) {
+      this.usuarioOcupado.set(nombreUsuario);
+      this.toast.error('Usuario no disponible', `"${nombreUsuario}" ya lo usa otra persona. Elige otro.`);
+      throw new Error('usuario ocupado');
     }
-    this.closeDeleteModal();
-    if (this.currentPage > this.totalPages) {
-      this.currentPage = Math.max(1, this.totalPages);
-    }
-    if (nombre) this.toast.exito('Usuario eliminado', `${nombre} ya no tiene acceso al sistema.`);
   }
 
-  toggleEstado(empleado: EmpleadoUsuario): void {
-    empleado.activo_empleado = !empleado.activo_empleado;
-    this.toast.info(
-      empleado.activo_empleado ? 'Cuenta activada' : 'Cuenta desactivada',
-      empleado.activo_empleado ? `${empleado.nombre} ya puede entrar al sistema.` : `${empleado.nombre} ya no podrá entrar hasta que la actives.`
-    );
+  private async registrar(empleado: object, usuario: DatosUsuario): Promise<void> {
+    await this.asegurarDisponible(usuario.nombreUsuario);
+    const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
+    const idUsuario = cuenta.datos.idUsuario;
+    try {
+      await firstValueFrom(this.http.post(`${API}/empleados`, { ...empleado, idUsuario }));
+    } catch (error) {
+      // RF-03-03: sin empleado no debe quedar un acceso suelto
+      await firstValueFrom(this.http.delete(`${API}/usuarios/${idUsuario}`)).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async editar(f: FormularioPersonal, empleado: object, usuario: DatosUsuario): Promise<void> {
+    if (usuario.nombreUsuario !== f.nombreUsuarioGuardado) {
+      await this.asegurarDisponible(usuario.nombreUsuario);
+    }
+    if (f.idUsuario === null) {
+      const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
+      // si el PUT falla, el reintento edita este acceso en vez de duplicarlo
+      f.idUsuario = cuenta.datos.idUsuario;
+      f.nombreUsuarioGuardado = usuario.nombreUsuario;
+    } else {
+      await firstValueFrom(this.http.put(`${API}/usuarios/${f.idUsuario}`, usuario));
+      f.nombreUsuarioGuardado = usuario.nombreUsuario;
+    }
+    await firstValueFrom(this.http.put(`${API}/empleados/${f.idEmpleado}`, { ...empleado, idUsuario: f.idUsuario }));
+  }
+
+  // --- Activar / Desactivar (RF-03-05) ---
+  /** RN-03-03: quien tiene la sesión abierta no puede quitarse el acceso. */
+  esPropio(e: Empleado): boolean {
+    return e.idUsuario !== null && e.idUsuario === this.sesion.usuario()?.idUsuario;
+  }
+
+  async toggleEstado(e: Empleado): Promise<void> {
+    if (this.cambiandoEstado() || (e.activo && this.esPropio(e))) return;
+    const url = `${API}/empleados/${e.idEmpleado}`;
+    this.cambiandoEstado.set(true);
+    try {
+      await firstValueFrom(e.activo ? this.http.delete(url) : this.http.patch(`${url}/reactivar`, null));
+      this.toast.info(
+        e.activo ? 'Trabajador desactivado' : 'Trabajador activado',
+        e.activo ? `${e.nombre} ya no podrá entrar al sistema.` : `${e.nombre} ya puede entrar con su contraseña de antes.`
+      );
+      await this.cargar();
+    } catch {
+      // el interceptor ya avisó
+    } finally {
+      this.cambiandoEstado.set(false);
+    }
   }
 
   onFilterChange(): void {
@@ -228,7 +300,7 @@ export class Users {
   clearAllFilters(): void {
     this.searchTerm = '';
     this.selectedRolId = '';
-    this.selectedSucursal = '';
+    this.selectedSucursalId = '';
     this.selectedEstado = '';
     this.resetPagination();
   }
@@ -237,45 +309,32 @@ export class Users {
     return Boolean(
       this.searchTerm.trim() ||
       this.selectedRolId !== '' ||
-      this.selectedSucursal !== '' ||
+      this.selectedSucursalId !== '' ||
       this.selectedEstado !== ''
     );
   }
 
-  getRolNombre(id_rol: number): string {
-    const rol = this.roles.find(r => r.id_rol === id_rol);
-    return rol ? rol.nombre_rol : 'Sin rol';
-  }
-
-  get filteredEmployees(): EmpleadoUsuario[] {
+  get filteredEmployees(): Empleado[] {
     const term = this.searchTerm.trim().toLowerCase();
 
-    return this.empleadosList.filter(item => {
-      const rolNombre = this.getRolNombre(item.id_rol).toLowerCase();
-
+    return this.empleados().filter(item => {
       const matchesSearch = !term ||
         item.nombre.toLowerCase().includes(term) ||
-        item.nombre_usuario.toLowerCase().includes(term) ||
-        item.sucursal.toLowerCase().includes(term) ||
-        item.id_empleado.toString().includes(term) ||
-        rolNombre.includes(term);
+        (item.nombreUsuario ?? '').toLowerCase().includes(term) ||
+        (item.correo ?? '').toLowerCase().includes(term) ||
+        item.nombreSucursal.toLowerCase().includes(term) ||
+        item.idEmpleado.toString().includes(term) ||
+        (item.nombreRol ?? '').toLowerCase().includes(term);
 
-      const matchesRol = this.selectedRolId === '' || item.id_rol === Number(this.selectedRolId);
-
-      const matchesSucursal = this.selectedSucursal === '' || item.sucursal === this.selectedSucursal;
-
-      let matchesEstado = true;
-      if (this.selectedEstado === 'true') {
-        matchesEstado = item.activo_empleado === true;
-      } else if (this.selectedEstado === 'false') {
-        matchesEstado = item.activo_empleado === false;
-      }
+      const matchesRol = this.selectedRolId === '' || item.idRol === this.selectedRolId;
+      const matchesSucursal = this.selectedSucursalId === '' || item.idSucursal === this.selectedSucursalId;
+      const matchesEstado = !this.selectedEstado || String(item.activo) === this.selectedEstado;
 
       return matchesSearch && matchesRol && matchesSucursal && matchesEstado;
     });
   }
 
-  get paginatedEmployees(): EmpleadoUsuario[] {
+  get paginatedEmployees(): Empleado[] {
     const startIndex = (this.currentPage - 1) * this.pageSize;
     return this.filteredEmployees.slice(startIndex, startIndex + this.pageSize);
   }
@@ -294,21 +353,21 @@ export class Users {
     this.currentPage = 1;
   }
 
-  private getEmptyEmployee(): EmpleadoUsuario {
+  private formularioVacio(): FormularioPersonal {
     return {
-      id_empleado: 0,
+      idEmpleado: 0,
+      idUsuario: null,
       nombre: '',
-      sucursal: this.sucursalesDisponibles[0], // Primera sucursal por defecto
-      activo_empleado: true,
-      id_usuario: 0,
-      nombre_usuario: '',
+      correo: '',
+      idSucursal: this.sucursales()[0]?.idSucursal ?? 0,
+      idRol: this.roles()[0]?.idRol ?? 0,
+      nombreUsuario: '',
       password: '',
-      id_rol: this.roles[1]?.id_rol || 2
+      nombreUsuarioGuardado: null,
     };
   }
-  constructor(private router:Router) {}
 
-  goToMain(){
-  this.router.navigate(['/admin/main']);
+  goToMain() {
+    this.router.navigate(['/admin/main']);
   }
 }
