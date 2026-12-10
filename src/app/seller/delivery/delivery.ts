@@ -10,6 +10,8 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Sesion } from '../../auth/sesion';
+import type { Direccion } from '../cliente-direccion';
+import { ClienteDireccion, controlesClienteDireccion } from '../cliente-direccion';
 import { DeliveryPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf'; // ajusta la ruta a donde quedó tu componente
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { mensajeAmable } from '../../shared/ui/mensajes';
@@ -28,7 +30,6 @@ export interface MedioContacto { idMedioContacto: number; nombre: string; }
 export interface MetodoPago { idMetodo: number; tipo: string; }
 export interface EstatusPago { idEstatusPago: number; nombre: string; }
 export interface Producto { idProducto: number; nombre: string; precio: number; }
-export interface Cliente { idCliente: number; nombre: string; empresa: string | null; telefono: string; correo: string | null; }
 export interface DetalleEntrega {
   idDetalle: number; idProducto: number | null; descripcion: string; cantidad: number; precioUnitario: number; importe: number;
 }
@@ -40,9 +41,6 @@ export interface Entrega {
 }
 interface Respuesta<T> { mensaje: string; datos: T; }
 
-export interface Direccion {
-  idDireccion: number; direccion: string; colonia: string; ciudad: string; cp: string; referencias: string | null; idCliente: number;
-}
 
 const API = '/api/v1/gestik';
 
@@ -178,14 +176,8 @@ export class Delivery implements OnInit {
   readonly estatusPago = signal<EstatusPago[]>([]);
   readonly catalogoProductos = signal<Producto[]>([]);
 
-  // Cliente y dirección: idCliente vale un id, 'nuevo' o ''; idDireccion un id, 'nueva' o ''
-  readonly coincidencias = signal<Cliente[]>([]);
-  readonly buscandoCliente = signal(false);
-  readonly direcciones = signal<Direccion[]>([]);
-  private telefonoBuscado = '';
-  /** Lo ya creado en un intento anterior: reintentar no lo duplica (RF-04-07). */
-  private clienteCreado: number | null = null;
-  private direccionCreada: number | null = null;
+  /** Cliente por teléfono y dirección, elegidos o nuevos (compartido con el registro de servicio). */
+  cd!: ClienteDireccion;
   /** Respuesta de POST /entregas; mientras exista, el formulario es de solo lectura. */
   entregaGuardada: Entrega | null = null;
 
@@ -233,23 +225,13 @@ export class Delivery implements OnInit {
       vendedor: [b.vendedor, Validators.required],
       medioVenta: [b.medioVenta, Validators.required],
 
-      // Cliente: se busca por teléfono; nombre, empresa y correo solo se capturan si es nuevo
-      telefono: [b.telefono, [Validators.required, Validators.pattern(/^\d{10}$/)]],
-      idCliente: [b.idCliente as number | 'nuevo' | '', Validators.required],
-      nombre: [{ value: b.nombre, disabled: true }, [Validators.required, Validators.minLength(3), Validators.maxLength(150)]],
-      empresa: [{ value: b.empresa, disabled: true }, Validators.maxLength(100)],
-      correo: [{ value: b.correo, disabled: true }, [Validators.email, Validators.maxLength(120)]],
+      // Cliente (por teléfono) y dirección (solo si es domicilio o envío)
+      ...controlesClienteDireccion(),
 
       // Entrega
       tipoEntrega: [b.tipoEntrega, Validators.required],
       fechaEntrega: [b.fechaEntrega, Validators.required],
       sucursalEntrega: [b.sucursalEntrega],   // solo si recoge en sucursal
-      idDireccion: [b.idDireccion as number | 'nueva' | ''], // solo si es domicilio o envío
-      direccion: [b.direccion],               // solo si la dirección es nueva
-      colonia: [b.colonia],
-      ciudad: [b.ciudad],
-      cp: [b.cp],
-      referencias: [b.referencias, Validators.maxLength(250)],
 
       // Productos
       productos: this.fb.array(Array.from({ length: FILAS_INICIALES }, () => this.crearFilaProducto())),
@@ -265,9 +247,7 @@ export class Delivery implements OnInit {
 
     // Al cambiar el tipo de entrega se piden unos datos u otros
     this.registroForm.get('tipoEntrega')!.valueChanges.subscribe(() => this.actualizarCondicionales());
-    this.registroForm.get('telefono')!.valueChanges.subscribe(t => this.buscarCliente(String(t ?? '')));
-    this.registroForm.get('idCliente')!.valueChanges.subscribe(id => this.alCambiarCliente(id));
-    this.registroForm.get('idDireccion')!.valueChanges.subscribe(id => this.alCambiarDireccion(id));
+    this.cd = new ClienteDireccion(this.registroForm, this.http, () => this.requiereDomicilio, () => this.actualizarCondicionales());
 
     // Estatus de pago y anticipo van ligados en los dos sentidos
     this.registroForm.get('disponibilidad')!.valueChanges.subscribe(v => this.anticipoDesdeEstatus(v));
@@ -416,103 +396,27 @@ export class Delivery implements OnInit {
       if (!entrega.value && salida) entrega.setValue(salida, { emitEvent: false });
     }
 
-    const nueva = this.requiereDomicilio && this.direccionNueva;
     req('sucursalEntrega', this.esSucursal);
-    req('idDireccion', this.requiereDomicilio);
-    req('direccion', nueva, [Validators.maxLength(150)]);
-    req('colonia', nueva, [Validators.maxLength(75)]);
-    req('ciudad', nueva, [Validators.maxLength(75)]);
-    req('cp', nueva, [Validators.pattern(/^\d{5}$/)]);
+    this.cd.actualizarValidadores();
   }
 
   private aplica(key: string): boolean {
     if (key === 'sucursalEntrega') return this.esSucursal;
-    if (key === 'idDireccion') return this.requiereDomicilio;
-    if (['direccion', 'colonia', 'ciudad', 'cp'].includes(key)) return this.requiereDomicilio && this.direccionNueva;
-    if (['nombre', 'correo'].includes(key)) return this.clienteNuevo;
-    return true;
+    return this.cd.aplica(key) ?? true;
   }
 
   // ==========================================
   // CLIENTE Y DIRECCIÓN
   // ==========================================
-  get clienteNuevo(): boolean { return this.registroForm?.get('idCliente')?.value === 'nuevo'; }
-  get direccionNueva(): boolean { return this.registroForm?.get('idDireccion')?.value === 'nueva'; }
-
-  /** Cliente elegido de la lista (null si es nuevo o aún no se elige). */
-  get clienteElegido(): Cliente | null {
-    const id = this.registroForm?.get('idCliente')?.value;
-    return this.coincidencias().find(c => c.idCliente === id) ?? null;
-  }
-
-  /** Con 10 dígitos busca al cliente; si el teléfono cambia, suelta al cliente elegido. */
-  private async buscarCliente(telefono: string): Promise<void> {
-    if (telefono === this.telefonoBuscado) return;
-    this.telefonoBuscado = telefono;
-    this.coincidencias.set([]);
-    this.registroForm.get('idCliente')!.setValue('');
-    if (!/^\d{10}$/.test(telefono)) return;
-
-    this.buscandoCliente.set(true);
-    try {
-      const lista = await firstValueFrom(this.http.get<Cliente[]>(`${API}/clientes`, { params: { telefono } }));
-      if (telefono !== this.telefonoBuscado) return; // ya escribieron otro
-      this.coincidencias.set(lista);
-      if (!lista.length) this.registroForm.get('idCliente')!.setValue('nuevo');
-    } catch {
-      // El aviso lo pone el interceptor; se puede capturar como cliente nuevo
-      if (telefono === this.telefonoBuscado) this.registroForm.get('idCliente')!.setValue('nuevo');
-    } finally {
-      this.buscandoCliente.set(false);
-    }
-  }
-
-  /** "Es otro cliente": se captura uno nuevo con el mismo teléfono. */
-  otroCliente(): void {
-    this.registroForm.get('idCliente')!.setValue('nuevo');
-  }
-
-  private async alCambiarCliente(id: unknown): Promise<void> {
-    const f = this.registroForm;
-    this.clienteCreado = null;
-    const elegido = this.clienteElegido;
-    const datos = ['nombre', 'empresa', 'correo'];
-    if (id === 'nuevo') {
-      datos.forEach(k => f.get(k)!.enable({ emitEvent: false }));
-      f.patchValue({ nombre: '', empresa: '', correo: '' }, { emitEvent: false });
-    } else {
-      datos.forEach(k => f.get(k)!.disable({ emitEvent: false }));
-      f.patchValue({ nombre: elegido?.nombre ?? '', empresa: elegido?.empresa ?? '', correo: elegido?.correo ?? '' }, { emitEvent: false });
-    }
-
-    this.direcciones.set([]);
-    f.get('idDireccion')!.setValue(id === 'nuevo' ? 'nueva' : '');
-    if (!elegido) return;
-    try {
-      const lista = await firstValueFrom(this.http.get<Direccion[]>(`${API}/clientes/${elegido.idCliente}/direcciones`));
-      if (f.get('idCliente')!.value !== elegido.idCliente) return;
-      this.direcciones.set(lista);
-      if (!lista.length) f.get('idDireccion')!.setValue('nueva');
-    } catch {
-      if (f.get('idCliente')!.value === elegido.idCliente) f.get('idDireccion')!.setValue('nueva');
-    }
-  }
-
-  /** Una dirección existente llena los campos (los usa el PDF); una nueva los deja en blanco. */
-  private alCambiarDireccion(id: unknown): void {
-    this.direccionCreada = null;
-    const d = this.direcciones().find(x => x.idDireccion === id);
-    this.registroForm.patchValue({
-      direccion: d?.direccion ?? '', colonia: d?.colonia ?? '', ciudad: d?.ciudad ?? '',
-      cp: d?.cp ?? '', referencias: d?.referencias ?? '',
-    }, { emitEvent: false });
-    this.actualizarCondicionales();
-  }
-
-  /** Texto corto de una dirección para elegirla. */
-  textoDireccion(d: Direccion): string {
-    return `${d.direccion}, ${d.colonia}, ${d.ciudad}, C.P. ${d.cp}`;
-  }
+  // La plantilla y las pruebas siguen usando estos nombres
+  get clienteNuevo() { return this.cd.clienteNuevo; }
+  get direccionNueva() { return this.cd.direccionNueva; }
+  get clienteElegido() { return this.cd.clienteElegido; }
+  get coincidencias() { return this.cd.coincidencias; }
+  get buscandoCliente() { return this.cd.buscando; }
+  get direcciones() { return this.cd.direcciones; }
+  otroCliente(): void { this.cd.otroCliente(); }
+  textoDireccion(d: Direccion): string { return this.cd.textoDireccion(d); }
 
   // ==========================================
   // FECHA DE ENTREGA
@@ -807,41 +711,6 @@ export class Delivery implements OnInit {
     };
   }
 
-  /** Crea el cliente nuevo si hace falta y devuelve su id. */
-  private async asegurarCliente(): Promise<number> {
-    const v = this.registroForm.getRawValue();
-    if (v.idCliente !== 'nuevo') return v.idCliente;
-    // shortcut: si tras un intento fallido se corrigen nombre o correo, se reutiliza el cliente ya creado; editarlo es otra spec
-    if (this.clienteCreado == null) {
-      const res = await firstValueFrom(this.http.post<Respuesta<Cliente>>(`${API}/clientes`, {
-        nombre: String(v.nombre).trim(),
-        empresa: String(v.empresa ?? '').trim() || null,
-        telefono: v.telefono,
-        correo: String(v.correo ?? '').trim() || null,
-      }));
-      this.clienteCreado = res.datos.idCliente;
-    }
-    return this.clienteCreado;
-  }
-
-  /** Crea la dirección nueva si hace falta y devuelve su id (null si la entrega es en sucursal). */
-  private async asegurarDireccion(idCliente: number): Promise<number | null> {
-    if (!this.requiereDomicilio) return null;
-    const v = this.registroForm.getRawValue();
-    if (v.idDireccion !== 'nueva') return v.idDireccion;
-    if (this.direccionCreada == null) {
-      const res = await firstValueFrom(this.http.post<Respuesta<Direccion>>(`${API}/clientes/${idCliente}/direcciones`, {
-        direccion: String(v.direccion).trim(),
-        colonia: String(v.colonia).trim(),
-        ciudad: String(v.ciudad).trim(),
-        cp: v.cp,
-        referencias: String(v.referencias ?? '').trim() || null,
-      }));
-      this.direccionCreada = res.datos.idDireccion;
-    }
-    return this.direccionCreada;
-  }
-
   async guardar(): Promise<void> {
     if (this.guardando() || this.entregaGuardada) return;
     this.intentoEnvio = true;
@@ -857,8 +726,7 @@ export class Delivery implements OnInit {
 
     this.guardando.set(true);
     try {
-      const idCliente = await this.asegurarCliente();
-      const idDireccion = await this.asegurarDireccion(idCliente);
+      const { idCliente, idDireccion } = await this.cd.asegurar();
       const res = await firstValueFrom(this.http.post<Respuesta<Entrega>>(`${API}/entregas`, this.armarEntrega(idCliente, idDireccion)));
       this.mostrarGuardada(res.datos);
     } catch {
@@ -897,18 +765,15 @@ export class Delivery implements OnInit {
   /** Limpia el formulario para capturar otro, conservando sucursal y vendedor. */
   nuevo(): void {
     this.entregaGuardada = null;
-    this.clienteCreado = null;
-    this.direccionCreada = null;
+    this.cd.reiniciar();
     this.registroForm.enable({ emitEvent: false });
     this.productos.clear({ emitEvent: false });
     for (let i = 0; i < FILAS_INICIALES; i++) this.productos.push(this.crearFilaProducto(), { emitEvent: false });
 
     this.totales = calcularTotales({});
-    this.telefonoBuscado = '';
-    this.coincidencias.set([]);
-    this.direcciones.set([]);
     this.registroForm.reset(this.valoresBase());
-    ['folio', 'fecha', 'nombre', 'empresa', 'correo'].forEach(k => this.registroForm.get(k)!.disable({ emitEvent: false }));
+    ['folio', 'fecha'].forEach(k => this.registroForm.get(k)!.disable({ emitEvent: false }));
+    this.cd.bloquearDatosCliente();
     this.actualizarCondicionales();
 
     this.pdfDatos = null;
