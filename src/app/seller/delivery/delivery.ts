@@ -28,6 +28,10 @@ export interface MedioContacto { idMedioContacto: number; nombre: string; }
 export interface MetodoPago { idMetodo: number; tipo: string; }
 export interface EstatusPago { idEstatusPago: number; nombre: string; }
 export interface Producto { idProducto: number; nombre: string; precio: number; }
+export interface Cliente { idCliente: number; nombre: string; empresa: string | null; telefono: string; correo: string | null; }
+export interface Direccion {
+  idDireccion: number; direccion: string; colonia: string; ciudad: string; cp: string; referencias: string | null; idCliente: number;
+}
 
 const API = '/api/v1/gestik';
 
@@ -162,6 +166,12 @@ export class Delivery implements OnInit {
   readonly estatusPago = signal<EstatusPago[]>([]);
   readonly catalogoProductos = signal<Producto[]>([]);
 
+  // Cliente y dirección: idCliente vale un id, 'nuevo' o ''; idDireccion un id, 'nueva' o ''
+  readonly coincidencias = signal<Cliente[]>([]);
+  readonly buscandoCliente = signal(false);
+  readonly direcciones = signal<Direccion[]>([]);
+  private telefonoBuscado = '';
+
   readonly tiposEntrega = [
     { v: 'Domicilio', t: 'A domicilio' },
     { v: 'Envio', t: 'Envío' },
@@ -176,12 +186,15 @@ export class Delivery implements OnInit {
     { key: 'sucursalSalida', label: 'Sucursal de salida', seccion: 'venta' },
     { key: 'vendedor', label: 'Quién realizó la venta', seccion: 'venta' },
     { key: 'medioVenta', label: 'Medio de venta', seccion: 'venta' },
-    { key: 'nombre', label: 'Nombre del cliente', seccion: 'cliente' },
     { key: 'telefono', label: 'Teléfono', seccion: 'cliente' },
+    { key: 'idCliente', label: 'Elegir o capturar el cliente', seccion: 'cliente' },
+    { key: 'nombre', label: 'Nombre del cliente', seccion: 'cliente' },
+    { key: 'correo', label: 'Correo del cliente', seccion: 'cliente' },
     { key: 'tipoEntrega', label: 'Tipo de entrega', seccion: 'entrega' },
     { key: 'fechaEntrega', label: 'Fecha de entrega', seccion: 'entrega' },
     { key: 'sucursalEntrega', label: 'Sucursal donde recoge', seccion: 'entrega' },
-    { key: 'direccion', label: 'Dirección', seccion: 'entrega' },
+    { key: 'idDireccion', label: 'Dirección de entrega', seccion: 'entrega' },
+    { key: 'direccion', label: 'Calle y número', seccion: 'entrega' },
     { key: 'colonia', label: 'Colonia', seccion: 'entrega' },
     { key: 'ciudad', label: 'Ciudad o alcaldía', seccion: 'entrega' },
     { key: 'cp', label: 'Código postal', seccion: 'entrega' },
@@ -203,20 +216,23 @@ export class Delivery implements OnInit {
       vendedor: [b.vendedor, Validators.required],
       medioVenta: [b.medioVenta, Validators.required],
 
-      // Cliente
-      nombre: [b.nombre, [Validators.required, Validators.minLength(3)]],
-      empresa: [b.empresa],
+      // Cliente: se busca por teléfono; nombre, empresa y correo solo se capturan si es nuevo
       telefono: [b.telefono, [Validators.required, Validators.pattern(/^\d{10}$/)]],
+      idCliente: [b.idCliente as number | 'nuevo' | '', Validators.required],
+      nombre: [{ value: b.nombre, disabled: true }, [Validators.required, Validators.minLength(3), Validators.maxLength(150)]],
+      empresa: [{ value: b.empresa, disabled: true }, Validators.maxLength(100)],
+      correo: [{ value: b.correo, disabled: true }, [Validators.email, Validators.maxLength(120)]],
 
       // Entrega
       tipoEntrega: [b.tipoEntrega, Validators.required],
       fechaEntrega: [b.fechaEntrega, Validators.required],
       sucursalEntrega: [b.sucursalEntrega],   // solo si recoge en sucursal
-      direccion: [b.direccion],               // solo si es domicilio o envío
+      idDireccion: [b.idDireccion as number | 'nueva' | ''], // solo si es domicilio o envío
+      direccion: [b.direccion],               // solo si la dirección es nueva
       colonia: [b.colonia],
       ciudad: [b.ciudad],
       cp: [b.cp],
-      referencias: [b.referencias],
+      referencias: [b.referencias, Validators.maxLength(250)],
 
       // Productos
       productos: this.fb.array(Array.from({ length: FILAS_INICIALES }, () => this.crearFilaProducto())),
@@ -232,6 +248,9 @@ export class Delivery implements OnInit {
 
     // Al cambiar el tipo de entrega se piden unos datos u otros
     this.registroForm.get('tipoEntrega')!.valueChanges.subscribe(() => this.actualizarCondicionales());
+    this.registroForm.get('telefono')!.valueChanges.subscribe(t => this.buscarCliente(String(t ?? '')));
+    this.registroForm.get('idCliente')!.valueChanges.subscribe(id => this.alCambiarCliente(id));
+    this.registroForm.get('idDireccion')!.valueChanges.subscribe(id => this.alCambiarDireccion(id));
 
     // Estatus de pago y anticipo van ligados en los dos sentidos
     this.registroForm.get('disponibilidad')!.valueChanges.subscribe(v => this.anticipoDesdeEstatus(v));
@@ -313,12 +332,15 @@ export class Delivery implements OnInit {
       sucursalSalida: r.sucursal ?? '',
       vendedor: r.vendedor ?? '',
       medioVenta: '',
+      telefono: '',
+      idCliente: '' as number | 'nuevo' | '',
       nombre: '',
       empresa: '',
-      telefono: '',
+      correo: '',
       tipoEntrega: '',
       fechaEntrega: '',
       sucursalEntrega: '',
+      idDireccion: '' as number | 'nueva' | '',
       direccion: '',
       colonia: '',
       ciudad: '',
@@ -377,17 +399,100 @@ export class Delivery implements OnInit {
       if (!entrega.value && salida) entrega.setValue(salida, { emitEvent: false });
     }
 
+    const nueva = this.requiereDomicilio && this.direccionNueva;
     req('sucursalEntrega', this.esSucursal);
-    req('direccion', this.requiereDomicilio);
-    req('colonia', this.requiereDomicilio);
-    req('ciudad', this.requiereDomicilio);
-    req('cp', this.requiereDomicilio, [Validators.pattern(/^\d{5}$/)]);
+    req('idDireccion', this.requiereDomicilio);
+    req('direccion', nueva, [Validators.maxLength(150)]);
+    req('colonia', nueva, [Validators.maxLength(75)]);
+    req('ciudad', nueva, [Validators.maxLength(75)]);
+    req('cp', nueva, [Validators.pattern(/^\d{5}$/)]);
   }
 
   private aplica(key: string): boolean {
     if (key === 'sucursalEntrega') return this.esSucursal;
-    if (['direccion', 'colonia', 'ciudad', 'cp'].includes(key)) return this.requiereDomicilio;
+    if (key === 'idDireccion') return this.requiereDomicilio;
+    if (['direccion', 'colonia', 'ciudad', 'cp'].includes(key)) return this.requiereDomicilio && this.direccionNueva;
+    if (['nombre', 'correo'].includes(key)) return this.clienteNuevo;
     return true;
+  }
+
+  // ==========================================
+  // CLIENTE Y DIRECCIÓN
+  // ==========================================
+  get clienteNuevo(): boolean { return this.registroForm?.get('idCliente')?.value === 'nuevo'; }
+  get direccionNueva(): boolean { return this.registroForm?.get('idDireccion')?.value === 'nueva'; }
+
+  /** Cliente elegido de la lista (null si es nuevo o aún no se elige). */
+  get clienteElegido(): Cliente | null {
+    const id = this.registroForm?.get('idCliente')?.value;
+    return this.coincidencias().find(c => c.idCliente === id) ?? null;
+  }
+
+  /** Con 10 dígitos busca al cliente; si el teléfono cambia, suelta al cliente elegido. */
+  private async buscarCliente(telefono: string): Promise<void> {
+    if (telefono === this.telefonoBuscado) return;
+    this.telefonoBuscado = telefono;
+    this.coincidencias.set([]);
+    this.registroForm.get('idCliente')!.setValue('');
+    if (!/^\d{10}$/.test(telefono)) return;
+
+    this.buscandoCliente.set(true);
+    try {
+      const lista = await firstValueFrom(this.http.get<Cliente[]>(`${API}/clientes`, { params: { telefono } }));
+      if (telefono !== this.telefonoBuscado) return; // ya escribieron otro
+      this.coincidencias.set(lista);
+      if (!lista.length) this.registroForm.get('idCliente')!.setValue('nuevo');
+    } catch {
+      // El aviso lo pone el interceptor; se puede capturar como cliente nuevo
+      if (telefono === this.telefonoBuscado) this.registroForm.get('idCliente')!.setValue('nuevo');
+    } finally {
+      this.buscandoCliente.set(false);
+    }
+  }
+
+  /** "Es otro cliente": se captura uno nuevo con el mismo teléfono. */
+  otroCliente(): void {
+    this.registroForm.get('idCliente')!.setValue('nuevo');
+  }
+
+  private async alCambiarCliente(id: unknown): Promise<void> {
+    const f = this.registroForm;
+    const elegido = this.clienteElegido;
+    const datos = ['nombre', 'empresa', 'correo'];
+    if (id === 'nuevo') {
+      datos.forEach(k => f.get(k)!.enable({ emitEvent: false }));
+      f.patchValue({ nombre: '', empresa: '', correo: '' }, { emitEvent: false });
+    } else {
+      datos.forEach(k => f.get(k)!.disable({ emitEvent: false }));
+      f.patchValue({ nombre: elegido?.nombre ?? '', empresa: elegido?.empresa ?? '', correo: elegido?.correo ?? '' }, { emitEvent: false });
+    }
+
+    this.direcciones.set([]);
+    f.get('idDireccion')!.setValue(id === 'nuevo' ? 'nueva' : '');
+    if (!elegido) return;
+    try {
+      const lista = await firstValueFrom(this.http.get<Direccion[]>(`${API}/clientes/${elegido.idCliente}/direcciones`));
+      if (f.get('idCliente')!.value !== elegido.idCliente) return;
+      this.direcciones.set(lista);
+      if (!lista.length) f.get('idDireccion')!.setValue('nueva');
+    } catch {
+      if (f.get('idCliente')!.value === elegido.idCliente) f.get('idDireccion')!.setValue('nueva');
+    }
+  }
+
+  /** Una dirección existente llena los campos (los usa el PDF); una nueva los deja en blanco. */
+  private alCambiarDireccion(id: unknown): void {
+    const d = this.direcciones().find(x => x.idDireccion === id);
+    this.registroForm.patchValue({
+      direccion: d?.direccion ?? '', colonia: d?.colonia ?? '', ciudad: d?.ciudad ?? '',
+      cp: d?.cp ?? '', referencias: d?.referencias ?? '',
+    }, { emitEvent: false });
+    this.actualizarCondicionales();
+  }
+
+  /** Texto corto de una dirección para elegirla. */
+  textoDireccion(d: Direccion): string {
+    return `${d.direccion}, ${d.colonia}, ${d.ciudad}, C.P. ${d.cp}`;
   }
 
   // ==========================================
@@ -679,6 +784,9 @@ export class Delivery implements OnInit {
     for (let i = 0; i < FILAS_INICIALES; i++) this.productos.push(this.crearFilaProducto(), { emitEvent: false });
 
     this.totales = calcularTotales({});
+    this.telefonoBuscado = '';
+    this.coincidencias.set([]);
+    this.direcciones.set([]);
     this.registroForm.reset(this.valoresBase());
     this.actualizarCondicionales();
 

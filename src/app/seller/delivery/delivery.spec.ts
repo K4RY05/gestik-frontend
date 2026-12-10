@@ -90,6 +90,59 @@ describe('Delivery', () => {
     f.get('anticipo')!.setValue(10);
     expect(f.get('disponibilidad')!.value).toBe(2);
   });
+
+  const carlos = { idCliente: 1, nombre: 'Carlos Ramírez Soto', empresa: null, telefono: '5512345678', correo: 'c@example.com' };
+  const dir1 = { idDireccion: 1, direccion: 'Av. Hidalgo 120', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100', referencias: null, idCliente: 1 };
+  const espera = () => new Promise(r => setTimeout(r));
+
+  it('busca al cliente por teléfono, lo elige y trae sus direcciones', async () => {
+    await responderCatalogos();
+    const f = component.registroForm;
+    f.get('tipoEntrega')!.setValue('Domicilio');
+    f.get('telefono')!.setValue('5512345678');
+    http.expectOne(r => r.url === `${API}/clientes` && r.params.get('telefono') === '5512345678').flush([carlos]);
+    await espera();
+    expect(f.get('idCliente')!.value).toBe('');
+    expect(f.get('idCliente')!.invalid).toBe(true);
+
+    f.get('idCliente')!.setValue(1);
+    http.expectOne(`${API}/clientes/1/direcciones`).flush([dir1]);
+    await espera();
+    expect(f.getRawValue().nombre).toBe('Carlos Ramírez Soto');
+    expect(f.get('nombre')!.disabled).toBe(true);
+    expect(component.direcciones().length).toBe(1);
+
+    f.get('idDireccion')!.setValue(1);
+    expect(f.getRawValue().colonia).toBe('Centro');
+    expect(f.get('colonia')!.valid).toBe(true);
+  });
+
+  it('sin coincidencias pide los datos del cliente y una dirección nueva', async () => {
+    await responderCatalogos();
+    const f = component.registroForm;
+    f.get('tipoEntrega')!.setValue('Envio');
+    f.get('telefono')!.setValue('5500000000');
+    http.expectOne(r => r.url === `${API}/clientes`).flush([]);
+    await espera();
+    expect(f.get('idCliente')!.value).toBe('nuevo');
+    expect(f.get('nombre')!.enabled).toBe(true);
+    expect(f.get('idDireccion')!.value).toBe('nueva');
+    expect(f.get('cp')!.hasError('required')).toBe(true);
+    f.get('correo')!.setValue('no-es-correo');
+    expect(f.get('correo')!.invalid).toBe(true);
+  });
+
+  it('"Es otro cliente" captura uno nuevo aunque haya coincidencias', async () => {
+    await responderCatalogos();
+    const f = component.registroForm;
+    f.get('telefono')!.setValue('5512345678');
+    http.expectOne(r => r.url === `${API}/clientes`).flush([carlos]);
+    await espera();
+    component.otroCliente();
+    expect(f.get('idCliente')!.value).toBe('nuevo');
+    expect(f.get('nombre')!.value).toBe('');
+    expect(f.get('nombre')!.enabled).toBe(true);
+  });
 });
 
 describe('calcularTotales', () => {
