@@ -6,7 +6,7 @@
   <!-- Encabezado -->
   <header class="encabezado">
     <div>
-      <h1>Formato de entrega</h1>
+      <h1>{{ esEdicion ? 'Editar entrega ' + (entregaOriginal?.folio ?? '') : 'Formato de entrega' }}</h1>
       <p class="ayuda">Los datos marcados con <b class="req">*</b> son obligatorios. Al presionar <kbd>Enter</kbd> pasas al siguiente dato.</p>
     </div>
     <div class="meta">
@@ -26,6 +26,12 @@
     <span>Cargando sucursales, vendedores y catálogos…</span>
   </div>
 
+  <div class="alerta alerta-error" *ngIf="noEncontrada()" role="alert">
+    <strong>No encontramos esa entrega</strong>
+    <span>No existe o ya fue cancelada.</span>
+    <div class="alerta-lista"><button type="button" (click)="goToMain()">Volver al panel</button></div>
+  </div>
+
   <div class="alerta alerta-error" *ngIf="errorCarga()" role="alert">
     <strong>No pudimos cargar los catálogos</strong>
     <span>Sin ellos no se puede capturar la entrega.</span>
@@ -33,8 +39,9 @@
   </div>
 
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
-    <span>Entrega {{ entregaGuardada?.folio }} guardada. Los importes son los que confirmó el servidor.</span>
-    <button type="button" class="btn-nuevo" (click)="nuevo()">Capturar otro</button>
+    <span>Entrega {{ entregaGuardada?.folio }} {{ esEdicion ? 'actualizada' : 'guardada' }}. Los importes son los que confirmó el servidor.</span>
+    <button type="button" class="btn-nuevo" *ngIf="!esEdicion" (click)="nuevo()">Capturar otro</button>
+    <button type="button" class="btn-nuevo" *ngIf="esEdicion" (click)="goToMain()">Volver al panel</button>
   </div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
@@ -69,7 +76,7 @@
           <label for="f-vendedor">Quién realizó la venta <b class="req">*</b></label>
           <select id="f-vendedor" formControlName="vendedor">
             <option value="">Seleccione...</option>
-            <option *ngFor="let emp of empleados()" [ngValue]="emp.idEmpleado">{{ emp.nombre }}</option>
+            <option *ngFor="let emp of vendedores" [ngValue]="emp.idEmpleado">{{ emp.nombre }}</option>
           </select>
           <small class="msg" *ngIf="invalido('vendedor')">{{ mensaje('vendedor') }}</small>
         </div>
@@ -173,7 +180,7 @@
       <div class="field span-3" [class.is-invalid]="invalido('fechaEntrega')" [class.is-valid]="valido('fechaEntrega')">
         <label for="f-fechaEntrega">Fecha de entrega <b class="req">*</b></label>
         <div class="fecha-fila">
-          <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="hoy">
+          <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="minFecha">
           <button type="button" class="atajo" (click)="fijarEntrega(0)" [disabled]="guardadoOk">Hoy</button>
           <button type="button" class="atajo" (click)="fijarEntrega(1)" [disabled]="guardadoOk">Mañana</button>
         </div>
@@ -417,7 +424,7 @@
     <div class="barra-total"><span>Total a pagar</span>{{ totales.total | currency:'MXN':'symbol-narrow' }}</div>
     <div class="barra-total barra-saldo"><span>Saldo</span>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</div>
     <div class="acciones">
-      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || noEncontrada() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
       <button type="button" class="btn btn-orden" (click)="imprimir()" [disabled]="!guardadoOk"

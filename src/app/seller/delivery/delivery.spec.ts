@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Delivery, calcularTotales } from './delivery';
 import { Sesion } from '../../auth/sesion';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 const API = '/api/v1/gestik';
 const catalogos: Record<string, unknown[]> = {
@@ -37,6 +38,7 @@ describe('Delivery', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
       ],
     }).compileComponents();
@@ -267,5 +269,79 @@ describe('calcularTotales', () => {
   it('calcula el saldo con el anticipo', () => {
     const t = calcularTotales({ productos: [fila(2, 50)], anticipo: 16 });
     expect(t).toMatchObject({ total: 116, saldo: 100 });
+  });
+});
+
+describe('Delivery en edición', () => {
+  let component: Delivery;
+  let fixture: ComponentFixture<Delivery>;
+  let http: HttpTestingController;
+
+  const guardada = {
+    idEntrega: 3, folio: 'TX-0003', fecha: '2020-01-01', tipoEntrega: 'Domicilio', fechaEntrega: '2020-01-03',
+    observaciones: null, subtotal: 399.98, descuento: 0, costoEnvio: 150, tasaIva: 0.16, iva: 88, total: 637.98,
+    anticipo: 0, saldo: 637.98, idCliente: 5, nombreCliente: 'Carlos Ramírez', idVendedor: 1, nombreVendedor: 'Juan Pérez',
+    idMedioContacto: 3, medioContacto: 'Teléfono', idSucursalSalida: 1, sucursalSalida: 'Sucursal Texcoco',
+    idSucursalEntrega: null, sucursalEntrega: null, idDireccion: 8, direccion: 'Av. Hidalgo 120, Col. Centro, Texcoco, C.P. 56100',
+    idMetodo: 4, metodoPago: 'Tarjeta de Credito', idEstatusPago: 3, estatusPago: 'Sin pagar',
+    detalle: [{ idProducto: 1, descripcion: 'NB-X200', cantidad: 2, precioUnitario: 199.99 }],
+  };
+  const cliente = { idCliente: 5, nombre: 'Carlos Ramírez', empresa: null, telefono: '5512345678', correo: null };
+
+  beforeEach(async () => {
+    localStorage.setItem('delivery.ultimos', JSON.stringify({ sucursal: 2, vendedor: 4 }));
+    await TestBed.configureTestingModule({
+      imports: [Delivery],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } },
+        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Delivery);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    for (const [ruta, datos] of Object.entries(catalogos)) http.expectOne(`${API}/${ruta}`).flush(datos);
+    http.expectOne(`${API}/entregas/3`).flush(guardada);
+    await new Promise(r => setTimeout(r));
+    http.expectOne(`${API}/clientes/5`).flush(cliente);
+    await new Promise(r => setTimeout(r));
+    http.expectOne(r => r.url === `${API}/clientes`).flush([cliente]);
+    http.expectOne(`${API}/clientes/5/direcciones`).flush([
+      { idDireccion: 8, direccion: 'Av. Hidalgo 120', colonia: 'Centro', ciudad: 'Texcoco', cp: '56100', referencias: null, idCliente: 5 },
+    ]);
+    await new Promise(r => setTimeout(r));
+    fixture.detectChanges();
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('carga la entrega guardada sin usar los últimos valores recordados', () => {
+    const v = component.registroForm.getRawValue();
+    expect(v).toEqual(expect.objectContaining({
+      folio: 'TX-0003', sucursalSalida: 1, vendedor: 1, tipoEntrega: 'Domicilio', idCliente: 5, idDireccion: 8,
+      envio: 150, formaPago: 4, disponibilidad: 3, fechaEntrega: '2020-01-03',
+    }));
+    expect(component.productos.at(0).value).toEqual(expect.objectContaining({ idProducto: 1, cantidad: 2, precio: 199.99 }));
+    expect(component.totales.total).toBe(637.98);
+    expect(component.vendedores.map(e => e.idEmpleado)).toEqual([1]);
+    expect(component.registroForm.get('fechaEntrega')!.valid).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Editar entrega TX-0003');
+  });
+
+  it('guarda con PUT y no toca los últimos valores recordados', async () => {
+    component.registroForm.patchValue({ tipoEntrega: 'Sucursal' });
+    component.registroForm.patchValue({ sucursalEntrega: 1 });
+    const guardado = component.guardar();
+    await new Promise(r => setTimeout(r));
+    const put = http.expectOne(`${API}/entregas/3`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual(expect.objectContaining({ tipoEntrega: 'Sucursal', idSucursalEntrega: 1, idDireccion: null }));
+    put.flush({ mensaje: 'ok', datos: { ...guardada, tipoEntrega: 'Sucursal', idSucursalEntrega: 1, idDireccion: null } });
+    await guardado;
+    expect(component.guardadoOk).toBe(true);
+    expect(JSON.parse(localStorage.getItem('delivery.ultimos')!)).toEqual({ sucursal: 2, vendedor: 4 });
   });
 });
