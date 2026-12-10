@@ -126,7 +126,7 @@
     <div class="modal-form">
       <div>
         <label class="input-label" for="archivo-comprobante">Subir comprobante</label>
-        <input id="archivo-comprobante" type="file" class="modal-input-field" accept="image/jpeg,image/png,application/pdf"
+        <input #selector id="archivo-comprobante" type="file" class="modal-input-field" accept="image/jpeg,image/png,application/pdf"
                (change)="alElegirArchivo($event)" [disabled]="subiendo()"
                [attr.aria-invalid]="!!problema()" aria-describedby="ayuda-comprobante">
         <small class="ui-hint" id="ayuda-comprobante">Foto JPEG o PNG, o PDF, de hasta 5 MB.</small>
@@ -136,7 +136,7 @@
 
     <div class="modal-actions">
       <button type="button" class="btn-cancel" (click)="cerrarComprobantes()" [disabled]="subiendo()">Cerrar</button>
-      <button type="button" class="btn-save" (click)="subir()" [disabled]="!elegido() || subiendo()"
+      <button type="button" class="btn-save" (click)="subir(selector)" [disabled]="!elegido() || subiendo()"
               [class.is-loading]="subiendo()" [attr.aria-busy]="subiendo()">{{ subiendo() ? 'Subiendo…' : 'Subir comprobante' }}</button>
     </div>
   </div>

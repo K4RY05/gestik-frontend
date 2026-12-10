@@ -6,7 +6,7 @@
 | 02 | [productos](02-productos/spec.md) | Productos y categorías | ⚡ | Verificada |
 | 03 | [personal](03-personal/spec.md) | Empleados, usuarios y roles | Completo | Verificada |
 | 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Verificada |
-| 05 | [ordenes-servicio](05-ordenes-servicio/spec.md) | Alta de orden con técnicos, panel del vendedor (órdenes y entregas: PDF, técnicos, cancelar) y panel del instalador con comprobante | Completo | Aprobada |
+| 05 | [ordenes-servicio](05-ordenes-servicio/spec.md) | Alta de orden con técnicos, panel del vendedor (órdenes y entregas: PDF, técnicos, cancelar) y panel del instalador con comprobante | Completo | Verificada |
 | 06 | edicion-folios | Editar órdenes y entregas guardadas (`PUT`) | Completo | Pendiente |
 | 07 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
 

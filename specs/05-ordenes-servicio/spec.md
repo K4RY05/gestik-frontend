@@ -1,5 +1,5 @@
 # Spec 05 — Órdenes de servicio, panel del vendedor y panel del instalador
-**Estado:** Aprobada · **Depende de:** spec 04 y specs 04-11 del backend (sin cambios en el backend)
+**Estado:** Verificada · **Depende de:** spec 04 y specs 04-11 del backend (sin cambios en el backend)
 
 ## Objetivo
 Conectar a la API las tres pantallas que faltan del vendedor y del instalador:

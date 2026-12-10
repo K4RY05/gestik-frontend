@@ -186,7 +186,8 @@ export class Maininstaler implements OnInit {
     this.elegido.set(p ? null : f);
   }
 
-  async subir(): Promise<void> {
+  /** @param selector el input de archivo, para vaciarlo tras subir */
+  async subir(selector?: HTMLInputElement): Promise<void> {
     const o = this.ordenComprobantes();
     const f = this.elegido();
     if (!o || !f || this.subiendo()) return;
@@ -199,6 +200,7 @@ export class Maininstaler implements OnInit {
       await firstValueFrom(this.http.post(`${API}/ordenes-servicio/${o.idOrden}/archivos`, datos));
       this.toast.exito('Comprobante subido', `Quedó ligado al folio ${o.folio}.`);
       this.elegido.set(null);
+      if (selector) selector.value = '';
       await this.cargarArchivos(o.idOrden);
     } catch {
       // El interceptor ya avisó (409: ya estaba adjunto; 413: pesa demasiado)
