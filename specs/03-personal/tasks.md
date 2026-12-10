@@ -22,4 +22,4 @@ Verificado por el equipo el 2026-12-09 en `localhost:4200` contra la API en Rend
 | CA-03-08 | OK | Navegador: `josé` y contraseña de 7 caracteres no dejan guardar; también en `users.spec.ts` |
 | CA-03-09 | OK (prueba automática) | `users.spec.ts`: con la carga fallida muestra «No pudimos cargar al personal» y «Reintentar» la recupera; no se forzó la falla en el navegador |
 
-Pendiente fuera de esta spec: los empleados sin acceso creados durante la prueba de T02 siguen inactivos en la BD (spec S5).
+El único empleado sin acceso que dejó la prueba de T02 lo borró el equipo directamente en la BD (borrado físico) el 2026-12-09 (spec S5).
