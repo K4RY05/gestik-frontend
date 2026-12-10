@@ -293,7 +293,7 @@
             <dt><label for="f-descuento">Descuento</label></dt>
             <dd>
               <input id="f-descuento" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
-                     formControlName="descuento" [class.is-invalid]="invalido('descuento')">
+                     formControlName="descuento" [class.is-invalid]="invalido('descuento') || registroForm.hasError('descuentoMayor')">
             </dd>
           </div>
 
@@ -306,12 +306,12 @@
           </div>
 
           <div>
-            <dt>IVA ({{ tasaIva }} %)</dt>
+            <dt>IVA ({{ ivaPorcentaje }} %, se suma)</dt>
             <dd>{{ totales.iva | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
 
           <div class="resumen-total">
-            <dt>Total a pagar</dt>
+            <dt>Total a pagar<small *ngIf="!guardadoOk"> (estimado)</small></dt>
             <dd>{{ totales.total | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
 
@@ -329,6 +329,8 @@
             <dd>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
         </dl>
+        <small class="ayuda" *ngIf="!guardadoOk">Importes estimados: al guardar, el servidor confirma el IVA y el total.</small>
+        <small class="msg" *ngIf="registroForm.hasError('descuentoMayor')">El descuento no puede ser mayor al subtotal.</small>
         <small class="msg" *ngIf="registroForm.hasError('anticipoMayor')">El anticipo no puede ser mayor al total.</small>
         <small class="msg" *ngIf="invalido('descuento') || invalido('envio') || invalido('anticipo')">Los montos no pueden ser negativos.</small>
       </div>

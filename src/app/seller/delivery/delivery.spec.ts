@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Delivery } from './delivery';
+import { Delivery, calcularTotales } from './delivery';
 import { Sesion } from '../../auth/sesion';
 
 const API = '/api/v1/gestik';
@@ -89,5 +89,32 @@ describe('Delivery', () => {
     component.productos.at(0).patchValue({ cantidad: 1, descripcion: 'NB-X200', precio: 100 });
     f.get('anticipo')!.setValue(10);
     expect(f.get('disponibilidad')!.value).toBe(2);
+  });
+});
+
+describe('calcularTotales', () => {
+  const fila = (cantidad: number, precio: number) => ({ cantidad, descripcion: 'x', precio });
+
+  it('suma el IVA con redondeo half-up como la API', () => {
+    const t = calcularTotales({ productos: [fila(1, 199.99)] });
+    expect(t).toMatchObject({ subtotal: 199.99, iva: 32, total: 231.99 });
+  });
+
+  it('coincide con las entregas del script de la BD (TX-0003 y PL-0002)', () => {
+    const tx = calcularTotales({ productos: [fila(1, 199.99), fila(2, 99.99)], tipoEntrega: 'Domicilio', envio: 150 });
+    expect(tx).toMatchObject({ subtotal: 399.97, iva: 88, total: 637.97 });
+    const pl = calcularTotales({ productos: [fila(2, 499.99), fila(1, 349.99)], tipoEntrega: 'Envio', descuento: 100, envio: 250 });
+    expect(pl).toMatchObject({ subtotal: 1349.97, iva: 240, total: 1739.97 });
+  });
+
+  it('no cobra envío en sucursal y no recorta el descuento', () => {
+    const t = calcularTotales({ productos: [fila(1, 100)], tipoEntrega: 'Sucursal', envio: 50, descuento: 120 });
+    expect(t.envio).toBe(0);
+    expect(t.descuento).toBe(120);
+  });
+
+  it('calcula el saldo con el anticipo', () => {
+    const t = calcularTotales({ productos: [fila(2, 50)], anticipo: 16 });
+    expect(t).toMatchObject({ total: 116, saldo: 100 });
   });
 });

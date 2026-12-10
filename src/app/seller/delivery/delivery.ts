@@ -42,30 +42,31 @@ interface Totales {
 }
 
 const n = (v: unknown): number => Number(v) || 0;
-const redondear = (x: number): number => Math.round(x * 100) / 100;
+// Half-up a centavos, como la API (EPSILON evita que 1.005 quede en 1.00)
+const redondear = (x: number): number => Math.round((x + Number.EPSILON) * 100) / 100;
 const vacio = (v: unknown): boolean => v === null || v === undefined || v === '';
 
 const FILAS_INICIALES = 2;
 const CLAVE_RECORDAR = 'delivery.ultimos';
-const TASA_IVA = 16; // todos los productos llevan IVA (%), ya incluido en el precio
+const TASA_IVA = 0.16; // el IVA se suma al precio, como en la API (RN-09-05 del backend)
 const ORDEN_SECCIONES: Seccion[] = ['venta', 'cliente', 'entrega', 'productos', 'pago'];
 
 // ==========================================
 // CÁLCULO DE TOTALES
 // ==========================================
 
-/** Calcula subtotal, descuento, envío, total, IVA incluido y saldo a partir del valor del formulario. */
-function calcularTotales(v: any): Totales {
+/** Estimado de subtotal, IVA, total y saldo con la fórmula de la API; al guardar mandan los del servidor. */
+export function calcularTotales(v: any): Totales {
   const filas: any[] = v?.productos ?? [];
   const subtotal = redondear(filas.reduce((s, r) => s + n(r?.cantidad) * n(r?.precio), 0));
 
-  const descuento = Math.min(Math.max(n(v?.descuento), 0), subtotal);
+  const descuento = Math.max(n(v?.descuento), 0);
   const conEnvio = v?.tipoEntrega === 'Domicilio' || v?.tipoEntrega === 'Envio';
   const envio = conEnvio ? Math.max(n(v?.envio), 0) : 0;
 
-  // Los precios ya incluyen IVA: el total es la suma directa y el IVA solo se desglosa
-  const total = redondear(subtotal - descuento + envio);
-  const iva = redondear(total - total / (1 + TASA_IVA / 100));
+  const base = subtotal - descuento + envio;
+  const iva = redondear(base * TASA_IVA);
+  const total = redondear(base + iva);
 
   const anticipo = Math.max(n(v?.anticipo), 0);
   const saldo = redondear(Math.max(total - anticipo, 0));
@@ -103,6 +104,12 @@ function validarProductos(f: AbstractControl): ValidationErrors | null {
 function validarAnticipo(f: AbstractControl): ValidationErrors | null {
   const t = calcularTotales(f.value);
   return t.anticipo > t.total ? { anticipoMayor: true } : null;
+}
+
+/** El descuento no puede superar el subtotal (la API responde 400). */
+function validarDescuento(f: AbstractControl): ValidationErrors | null {
+  const t = calcularTotales(f.value);
+  return t.descuento > t.subtotal ? { descuentoMayor: true } : null;
 }
 
 /** El estatus de pago debe coincidir con el anticipo. Recibe cómo traducir el id del estatus a su nombre. */
@@ -161,7 +168,7 @@ export class Delivery implements OnInit {
     { v: 'Sucursal', t: 'En sucursal' }
   ];
 
-  readonly tasaIva = TASA_IVA;
+  readonly ivaPorcentaje = Math.round(TASA_IVA * 100);
 
   // Campos obligatorios
   private readonly requeridos: { key: string; label: string; seccion: Seccion }[] = [
@@ -221,7 +228,7 @@ export class Delivery implements OnInit {
       formaPago: [b.formaPago, Validators.required],
       disponibilidad: [b.disponibilidad, Validators.required],
       observaciones: [b.observaciones]
-    }, { validators: [validarProductos, validarAnticipo, validarEstatus(id => this.nombreEstatus(id))] });
+    }, { validators: [validarProductos, validarDescuento, validarAnticipo, validarEstatus(id => this.nombreEstatus(id))] });
 
     // Al cambiar el tipo de entrega se piden unos datos u otros
     this.registroForm.get('tipoEntrega')!.valueChanges.subscribe(() => this.actualizarCondicionales());
@@ -530,6 +537,10 @@ export class Delivery implements OnInit {
 
     if (f.hasError('sinProductos')) {
       out.push({ label: 'Agrega al menos un producto', seccion: 'productos', id: 'prod-0-cantidad' });
+    }
+
+    if (f.hasError('descuentoMayor')) {
+      out.push({ label: 'El descuento es mayor al subtotal', seccion: 'pago', id: 'f-descuento' });
     }
 
     if (f.hasError('anticipoMayor')) {
