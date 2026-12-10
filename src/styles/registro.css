@@ -306,6 +306,9 @@
 .registro .btn-orden:hover { background: var(--g-green-hover); }
 .registro .btn-salir { --edge: #cf8383; background: #fff; border-color: var(--g-red); color: var(--g-red); }
 .registro .btn-salir:hover { background: var(--g-red-soft); }
+/* Botón deshabilitado: que se note que no responde (p. ej. Imprimir antes de guardar) */
+.registro :is(.btn, .btn-agregar, .atajo, .link):disabled,
+.registro :is(.btn, .btn-agregar, .atajo, .link):disabled:hover { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
 
 /* ---------- Pantallas medianas y celulares ---------- */
 @media (max-width: 1000px) {

@@ -22,8 +22,18 @@
     </div>
   </header>
 
+  <div class="alerta" *ngIf="cargando()" role="status">
+    <span>Cargando sucursales, vendedores y catálogos…</span>
+  </div>
+
+  <div class="alerta alerta-error" *ngIf="errorCarga()" role="alert">
+    <strong>No pudimos cargar los catálogos</strong>
+    <span>Sin ellos no se puede capturar la entrega.</span>
+    <div class="alerta-lista"><button type="button" (click)="cargar()">Reintentar</button></div>
+  </div>
+
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
-    <span>Formato de entrega guardado correctamente.</span>
+    <span>Entrega {{ entregaGuardada?.folio }} guardada. Los importes son los que confirmó el servidor.</span>
     <button type="button" class="btn-nuevo" (click)="nuevo()">Capturar otro</button>
   </div>
 
@@ -48,13 +58,10 @@
         <div class="field span-2" [class.is-invalid]="invalido('sucursalSalida')">
           <span class="lbl">Sucursal de donde sale la mercancía <b class="req">*</b></span>
           <div class="chips" id="f-sucursalSalida" tabindex="-1">
-            <label class="chip" *ngFor="let s of sucursales">
-              <input type="radio" name="sucursalSalida" formControlName="sucursalSalida" [value]="s.nombre"><span>{{ s.nombre }}</span>
+            <label class="chip" *ngFor="let s of sucursales()">
+              <input type="radio" name="sucursalSalida" formControlName="sucursalSalida" [value]="s.idSucursal"><span>{{ s.nombre }}</span>
             </label>
           </div>
-          <ng-container *ngIf="datosSucursal('sucursalSalida') as s">
-            <small class="sucursal-info"><span *ngIf="s.direccion">{{ s.direccion }}</span><span *ngIf="s.telefono">Tel. {{ s.telefono }}</span></small>
-          </ng-container>
           <small class="msg" *ngIf="invalido('sucursalSalida')">Elige la sucursal de salida</small>
         </div>
 
@@ -62,7 +69,7 @@
           <label for="f-vendedor">Quién realizó la venta <b class="req">*</b></label>
           <select id="f-vendedor" formControlName="vendedor">
             <option value="">Seleccione...</option>
-            <option *ngFor="let emp of listaEmpleados" [value]="emp.id">{{ emp.nombre }}</option>
+            <option *ngFor="let emp of empleados()" [ngValue]="emp.idEmpleado">{{ emp.nombre }}</option>
           </select>
           <small class="msg" *ngIf="invalido('vendedor')">{{ mensaje('vendedor') }}</small>
         </div>
@@ -70,8 +77,8 @@
         <div class="field" [class.is-invalid]="invalido('medioVenta')">
           <span class="lbl">Medio de venta <b class="req">*</b></span>
           <div class="chips" id="f-medioVenta" tabindex="-1">
-            <label class="chip" *ngFor="let m of mediosVenta">
-              <input type="radio" name="medioVenta" formControlName="medioVenta" [value]="m"><span>{{ m }}</span>
+            <label class="chip" *ngFor="let m of mediosVenta()">
+              <input type="radio" name="medioVenta" formControlName="medioVenta" [value]="m.idMedioContacto"><span>{{ m.nombre }}</span>
             </label>
           </div>
           <small class="msg" *ngIf="invalido('medioVenta')">Elige el medio de venta</small>
@@ -86,23 +93,56 @@
       </div>
 
       <div class="grid">
-        <div class="field span-2" [class.is-invalid]="invalido('nombre')" [class.is-valid]="valido('nombre')">
-          <label for="f-nombre">Nombre <b class="req">*</b></label>
-          <input id="f-nombre" type="text" formControlName="nombre" autocomplete="off" placeholder="Nombre completo">
-          <small class="msg" *ngIf="invalido('nombre')">{{ mensaje('nombre') }}</small>
-        </div>
-
-        <div class="field">
-          <label for="f-empresa">Empresa</label>
-          <input id="f-empresa" type="text" formControlName="empresa" autocomplete="off" placeholder="Opcional">
-        </div>
-
-        <div class="field" [class.is-invalid]="invalido('telefono')" [class.is-valid]="valido('telefono')">
+        <div class="field span-2" [class.is-invalid]="invalido('telefono')" [class.is-valid]="valido('telefono')">
           <label for="f-telefono">Teléfono <b class="req">*</b></label>
           <input id="f-telefono" type="tel" inputmode="numeric" maxlength="10" formControlName="telefono"
-                 placeholder="10 dígitos" (input)="soloDigitos($event, 'telefono')">
+                 placeholder="10 dígitos" (input)="soloDigitos($event, 'telefono')" aria-describedby="ayuda-telefono">
+          <small class="ayuda" id="ayuda-telefono">Con el teléfono buscamos si el cliente ya está registrado.</small>
           <small class="msg" *ngIf="invalido('telefono')">{{ mensaje('telefono') }}</small>
         </div>
+
+        <p class="span-2 ayuda" *ngIf="buscandoCliente()" role="status">Buscando al cliente…</p>
+
+        <!-- Coincidencias: elegir una o capturar otro -->
+        <div class="field span-2" *ngIf="coincidencias().length && !clienteNuevo" [class.is-invalid]="invalido('idCliente')">
+          <span class="lbl">Clientes con este teléfono <b class="req">*</b></span>
+          <div class="chips" id="f-idCliente" tabindex="-1">
+            <label class="chip" *ngFor="let c of coincidencias()">
+              <input type="radio" name="idCliente" formControlName="idCliente" [value]="c.idCliente">
+              <span>{{ c.nombre }}<ng-container *ngIf="c.empresa"> · {{ c.empresa }}</ng-container></span>
+            </label>
+          </div>
+          <button type="button" class="link" (click)="otroCliente()" [disabled]="guardadoOk">Es otro cliente</button>
+          <small class="msg" *ngIf="invalido('idCliente')">{{ mensaje('idCliente') }}</small>
+        </div>
+
+        <!-- Cliente elegido -->
+        <p class="span-2 cliente-elegido" *ngIf="clienteElegido as c" role="status">
+          <b>{{ c.nombre }}</b><span *ngIf="c.empresa"> · {{ c.empresa }}</span><span *ngIf="c.correo"> · {{ c.correo }}</span>
+        </p>
+
+        <!-- Cliente nuevo -->
+        <ng-container *ngIf="clienteNuevo">
+          <p class="span-2 ayuda" *ngIf="!coincidencias().length && !guardadoOk">No hay clientes con este teléfono: captura sus datos y se registrará al guardar.</p>
+
+          <div class="field span-2" [class.is-invalid]="invalido('nombre')" [class.is-valid]="valido('nombre')">
+            <label for="f-nombre">Nombre <b class="req">*</b></label>
+            <input id="f-nombre" type="text" formControlName="nombre" autocomplete="off" placeholder="Nombre completo" maxlength="150">
+            <small class="msg" *ngIf="invalido('nombre')">{{ mensaje('nombre') }}</small>
+          </div>
+
+          <div class="field" [class.is-invalid]="invalido('empresa')">
+            <label for="f-empresa">Empresa</label>
+            <input id="f-empresa" type="text" formControlName="empresa" autocomplete="off" placeholder="Opcional" maxlength="100">
+            <small class="msg" *ngIf="invalido('empresa')">{{ mensaje('empresa') }}</small>
+          </div>
+
+          <div class="field" [class.is-invalid]="invalido('correo')" [class.is-valid]="valido('correo')">
+            <label for="f-correo">Correo</label>
+            <input id="f-correo" type="email" formControlName="correo" autocomplete="off" placeholder="Opcional: recibe su folio" maxlength="120">
+            <small class="msg" *ngIf="invalido('correo')">{{ mensaje('correo') }}</small>
+          </div>
+        </ng-container>
       </div>
     </section>
   </div>
@@ -129,8 +169,8 @@
         <label for="f-fechaEntrega">Fecha de entrega <b class="req">*</b></label>
         <div class="fecha-fila">
           <input id="f-fechaEntrega" type="date" formControlName="fechaEntrega" [min]="hoy">
-          <button type="button" class="atajo" (click)="fijarEntrega(0)">Hoy</button>
-          <button type="button" class="atajo" (click)="fijarEntrega(1)">Mañana</button>
+          <button type="button" class="atajo" (click)="fijarEntrega(0)" [disabled]="guardadoOk">Hoy</button>
+          <button type="button" class="atajo" (click)="fijarEntrega(1)" [disabled]="guardadoOk">Mañana</button>
         </div>
         <small class="msg" *ngIf="invalido('fechaEntrega')">{{ mensaje('fechaEntrega') }}</small>
       </div>
@@ -139,13 +179,10 @@
       <div class="field span-3" *ngIf="esSucursal" [class.is-invalid]="invalido('sucursalEntrega')">
         <span class="lbl">Sucursal donde recoge <b class="req">*</b></span>
         <div class="chips" id="f-sucursalEntrega" tabindex="-1">
-          <label class="chip" *ngFor="let s of sucursales">
-            <input type="radio" name="sucursalEntrega" formControlName="sucursalEntrega" [value]="s.nombre"><span>{{ s.nombre }}</span>
+          <label class="chip" *ngFor="let s of sucursales()">
+            <input type="radio" name="sucursalEntrega" formControlName="sucursalEntrega" [value]="s.idSucursal"><span>{{ s.nombre }}</span>
           </label>
         </div>
-        <ng-container *ngIf="datosSucursal('sucursalEntrega') as s">
-          <small class="sucursal-info"><span *ngIf="s.direccion">{{ s.direccion }}</span><span *ngIf="s.telefono">Tel. {{ s.telefono }}</span></small>
-        </ng-container>
         <small class="msg" *ngIf="invalido('sucursalEntrega')">Elige la sucursal donde recogerá</small>
       </div>
 
@@ -153,35 +190,52 @@
       <ng-container *ngIf="requiereDomicilio">
         <h3 class="span-3 sub">{{ tipo === 'Envio' ? 'Dirección de envío' : 'Dirección de entrega' }}</h3>
 
-        <div class="field span-2" [class.is-invalid]="invalido('direccion')" [class.is-valid]="valido('direccion')">
-          <label for="f-direccion">Dirección <b class="req">*</b></label>
-          <input id="f-direccion" type="text" formControlName="direccion" autocomplete="off" placeholder="Calle y número">
-          <small class="msg" *ngIf="invalido('direccion')">{{ mensaje('direccion') }}</small>
+        <div class="field span-3" *ngIf="direcciones().length" [class.is-invalid]="invalido('idDireccion')">
+          <span class="lbl">Direcciones del cliente <b class="req">*</b></span>
+          <div class="chips" id="f-idDireccion" tabindex="-1">
+            <label class="chip" *ngFor="let d of direcciones()">
+              <input type="radio" name="idDireccion" formControlName="idDireccion" [value]="d.idDireccion"><span>{{ textoDireccion(d) }}</span>
+            </label>
+            <label class="chip">
+              <input type="radio" name="idDireccion" formControlName="idDireccion" value="nueva"><span>Nueva dirección</span>
+            </label>
+          </div>
+          <small class="msg" *ngIf="invalido('idDireccion')">{{ mensaje('idDireccion') }}</small>
         </div>
 
-        <div class="field" [class.is-invalid]="invalido('colonia')" [class.is-valid]="valido('colonia')">
-          <label for="f-colonia">Colonia <b class="req">*</b></label>
-          <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off">
-          <small class="msg" *ngIf="invalido('colonia')">{{ mensaje('colonia') }}</small>
-        </div>
+        <p class="span-3 ayuda" *ngIf="!clienteElegido && !clienteNuevo">Primero indica el teléfono del cliente.</p>
 
-        <div class="field span-2" [class.is-invalid]="invalido('ciudad')" [class.is-valid]="valido('ciudad')">
-          <label for="f-ciudad">Ciudad o alcaldía <b class="req">*</b></label>
-          <input id="f-ciudad" type="text" formControlName="ciudad" autocomplete="off">
-          <small class="msg" *ngIf="invalido('ciudad')">{{ mensaje('ciudad') }}</small>
-        </div>
+        <ng-container *ngIf="direccionNueva">
+          <div class="field span-2" [class.is-invalid]="invalido('direccion')" [class.is-valid]="valido('direccion')">
+            <label for="f-direccion">Calle y número <b class="req">*</b></label>
+            <input id="f-direccion" type="text" formControlName="direccion" autocomplete="off" placeholder="Calle y número" maxlength="150">
+            <small class="msg" *ngIf="invalido('direccion')">{{ mensaje('direccion') }}</small>
+          </div>
 
-        <div class="field" [class.is-invalid]="invalido('cp')" [class.is-valid]="valido('cp')">
-          <label for="f-cp">C.P. <b class="req">*</b></label>
-          <input id="f-cp" type="text" inputmode="numeric" maxlength="5" formControlName="cp" (input)="soloDigitos($event, 'cp')">
-          <small class="msg" *ngIf="invalido('cp')">{{ mensaje('cp') }}</small>
-        </div>
+          <div class="field" [class.is-invalid]="invalido('colonia')" [class.is-valid]="valido('colonia')">
+            <label for="f-colonia">Colonia <b class="req">*</b></label>
+            <input id="f-colonia" type="text" formControlName="colonia" autocomplete="off" maxlength="75">
+            <small class="msg" *ngIf="invalido('colonia')">{{ mensaje('colonia') }}</small>
+          </div>
 
-        <div class="field span-3">
-          <label for="f-referencias">Referencias de ubicación</label>
-          <input id="f-referencias" type="text" formControlName="referencias"
-                 placeholder="Opcional: entre calles, color de fachada, piso...">
-        </div>
+          <div class="field span-2" [class.is-invalid]="invalido('ciudad')" [class.is-valid]="valido('ciudad')">
+            <label for="f-ciudad">Ciudad o alcaldía <b class="req">*</b></label>
+            <input id="f-ciudad" type="text" formControlName="ciudad" autocomplete="off" maxlength="75">
+            <small class="msg" *ngIf="invalido('ciudad')">{{ mensaje('ciudad') }}</small>
+          </div>
+
+          <div class="field" [class.is-invalid]="invalido('cp')" [class.is-valid]="valido('cp')">
+            <label for="f-cp">C.P. <b class="req">*</b></label>
+            <input id="f-cp" type="text" inputmode="numeric" maxlength="5" formControlName="cp" (input)="soloDigitos($event, 'cp')">
+            <small class="msg" *ngIf="invalido('cp')">{{ mensaje('cp') }}</small>
+          </div>
+
+          <div class="field span-3">
+            <label for="f-referencias">Referencias de ubicación</label>
+            <input id="f-referencias" type="text" formControlName="referencias"
+                   placeholder="Opcional: entre calles, color de fachada, piso..." maxlength="250">
+          </div>
+        </ng-container>
       </ng-container>
     </div>
   </section>
@@ -196,7 +250,7 @@
     <p class="ayuda">Al escribir un producto se pone la cantidad en 1. Siempre queda una fila libre al final.</p>
 
     <datalist id="lista-productos">
-      <option *ngFor="let p of catalogoProductos" [value]="p.nombre"></option>
+      <option *ngFor="let p of catalogoProductos()" [value]="p.nombre"></option>
     </datalist>
     <div class="tabla-wrap">
       <table class="tabla">
@@ -227,14 +281,14 @@
             <td data-label="Importe" class="num total-celda">{{ importe(fila) | currency:'MXN':'symbol-narrow' }}</td>
             <td class="acc">
               <button type="button" class="btn-quitar" (click)="removeFilaProducto(i)"
-                      [disabled]="productos.length === 1" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
+                      [disabled]="productos.length === 1 || guardadoOk" title="Quitar esta fila" aria-label="Quitar esta fila"><span aria-hidden="true">✕</span></button>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <div class="pie-tabla">
-      <button type="button" class="btn-agregar" (click)="addFilaProducto()">+ Agregar fila</button>
+      <button type="button" class="btn-agregar" (click)="addFilaProducto()" [disabled]="guardadoOk">+ Agregar fila</button>
       <div class="linea-iva">
         <span class="lbl-sub">Subtotal</span>
         <output class="monto monto-fuerte">{{ totales.subtotal | currency:'MXN':'symbol-narrow' }}</output>
@@ -254,8 +308,8 @@
         <div class="field" [class.is-invalid]="invalido('formaPago')">
           <span class="lbl">Forma de pago <b class="req">*</b></span>
           <div class="chips" id="f-formaPago" tabindex="-1">
-            <label class="chip" *ngFor="let p of formasPago">
-              <input type="radio" name="formaPago" formControlName="formaPago" [value]="p"><span>{{ p }}</span>
+            <label class="chip" *ngFor="let p of formasPago()">
+              <input type="radio" name="formaPago" formControlName="formaPago" [value]="p.idMetodo"><span>{{ p.tipo }}</span>
             </label>
           </div>
           <small class="msg" *ngIf="invalido('formaPago')">Elige cómo pagará el cliente</small>
@@ -265,7 +319,7 @@
           <label for="f-disponibilidad">Estatus de pago <b class="req">*</b></label>
           <select id="f-disponibilidad" formControlName="disponibilidad">
             <option value="">Seleccione...</option>
-            <option *ngFor="let d of disponibilidadOpc" [value]="d">{{ d }}</option>
+            <option *ngFor="let d of estatusPago()" [ngValue]="d.idEstatusPago">{{ d.nombre }}</option>
           </select>
           <small class="ayuda">Se propone solo según el anticipo; puedes cambiarlo.</small>
           <small class="msg" *ngIf="invalido('disponibilidad')">{{ mensaje('disponibilidad') }}</small>
@@ -289,7 +343,7 @@
             <dt><label for="f-descuento">Descuento</label></dt>
             <dd>
               <input id="f-descuento" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
-                     formControlName="descuento" [class.is-invalid]="invalido('descuento')">
+                     formControlName="descuento" [class.is-invalid]="invalido('descuento') || registroForm.hasError('descuentoMayor')">
             </dd>
           </div>
 
@@ -302,19 +356,19 @@
           </div>
 
           <div>
-            <dt>IVA ({{ tasaIva }} %)</dt>
+            <dt>IVA ({{ ivaPorcentaje }} %, se suma)</dt>
             <dd>{{ totales.iva | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
 
           <div class="resumen-total">
-            <dt>Total a pagar</dt>
+            <dt>Total a pagar<small *ngIf="!guardadoOk"> (estimado)</small></dt>
             <dd>{{ totales.total | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
 
           <div>
             <dt><label for="f-anticipo">Anticipo / pagado</label></dt>
             <dd class="dd-multi">
-              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totales.total">Pagó todo</button>
+              <button type="button" class="btn-cobrar" (click)="cobrarTodo()" [disabled]="!totales.total || guardadoOk">Pagó todo</button>
               <input id="f-anticipo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
                      formControlName="anticipo" [class.is-invalid]="invalido('anticipo') || registroForm.hasError('anticipoMayor')">
             </dd>
@@ -325,6 +379,8 @@
             <dd>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</dd>
           </div>
         </dl>
+        <small class="ayuda" *ngIf="!guardadoOk">Importes estimados: al guardar, el servidor confirma el IVA y el total.</small>
+        <small class="msg" *ngIf="registroForm.hasError('descuentoMayor')">El descuento no puede ser mayor al subtotal.</small>
         <small class="msg" *ngIf="registroForm.hasError('anticipoMayor')">El anticipo no puede ser mayor al total.</small>
         <small class="msg" *ngIf="invalido('descuento') || invalido('envio') || invalido('anticipo')">Los montos no pueden ser negativos.</small>
       </div>
@@ -348,18 +404,20 @@
     <div class="barra-total"><span>Total a pagar</span>{{ totales.total | currency:'MXN':'symbol-narrow' }}</div>
     <div class="barra-total barra-saldo"><span>Saldo</span>{{ totales.saldo | currency:'MXN':'symbol-narrow' }}</div>
     <div class="acciones">
-      <button type="submit" class="btn btn-guardar" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
-      <button type="button" class="btn btn-orden" (click)="imprimir()">Imprimir</button>
+      <button type="button" class="btn btn-orden" (click)="imprimir()" [disabled]="!guardadoOk"
+              [title]="guardadoOk ? 'Descargar el PDF' : 'Primero guarda la entrega para tener su folio'">Imprimir</button>
       <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
     </div>
   </div>
 </form>
 <app-delivery-pdf
   [datos]="pdfDatos"
-  [empleados]="listaEmpleados"
-  [sucursales]="sucursales"
+  [empleados]="empleadosPdf"
+  [sucursales]="sucursales()"
+  [tasaIva]="ivaPorcentaje"
   [autoDescargar]="true"
   (cerrar)="pdfDatos = null">
 </app-delivery-pdf>

@@ -13,11 +13,14 @@
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
 .span-3 { grid-column: span 3; }
 .sub { margin: 8px 0 0; padding-top: 0; border-top: 0; }
-.sucursal-info {
-  display: flex; flex-wrap: wrap; gap: 4px 16px;
-  color: var(--g-muted); font-size: var(--g-fs-sm);
-}
 .resumen .sel-iva { width: 110px; }
+
+/* ---------- Cliente encontrado por teléfono ---------- */
+.cliente-elegido {
+  margin: 0; padding: 12px 14px;
+  border-left: 6px solid var(--g-green, currentColor); border-radius: var(--g-radius-sm);
+  background: var(--g-green-soft, transparent);
+}
 
 @media (max-width: 760px) {
   .grid-3 { grid-template-columns: 1fr; }

@@ -17,7 +17,7 @@ export interface SucursalPdf {
   templateUrl: './delivery-pdf.html',
 })
 export class DeliveryPdf implements OnChanges {
-  /** Resultado de registroForm.getRawValue() + totales */
+  /** Lo capturado + folio, detalle e importes que devolvió la API */
   @Input() datos: any = null;
   @Input() empleados: { id: number; nombre: string }[] = [];
   /** Mismo catálogo que usa el formulario (nombre, direccion, telefono) */
@@ -29,7 +29,7 @@ export class DeliveryPdf implements OnChanges {
   /** true → solo visualizador, sin botón de descarga ni descarga automática */
   @Input() soloVista = false;
 
-  /** Los precios ya incluyen IVA: solo se desglosa */
+  /** Porcentaje de IVA que se suma al subtotal (solo para la etiqueta) */
   @Input() tasaIva = 16;
 
   @Output() cerrar = new EventEmitter<void>();

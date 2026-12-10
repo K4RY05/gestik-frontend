@@ -17,6 +17,8 @@ const PIDE: Record<string, string> = {
   vendedor: 'Elige quién hizo la venta.',
   fechaEntrega: 'Elige el día de la entrega.',
   disponibilidad: 'Elige si ya pagó, si pagó una parte o si no ha pagado.',
+  idCliente: 'Elige al cliente de la lista o captura uno nuevo.',
+  idDireccion: 'Elige una dirección o captura una nueva.',
 };
 
 const FORMATO: Record<string, string> = {
@@ -27,6 +29,8 @@ const FORMATO: Record<string, string> = {
 export function mensajeAmable(key: string, c: AbstractControl | null | undefined): string {
   if (c?.hasError('required')) return PIDE[key] ?? 'Este dato hace falta para poder guardar.';
   if (c?.hasError('minlength')) return 'Parece muy corto. Escribe al menos 3 letras.';
+  if (c?.hasError('maxlength')) return `Es muy largo: máximo ${c.getError('maxlength').requiredLength} caracteres.`;
+  if (c?.hasError('email')) return 'Revisa el correo. Ejemplo: nombre@correo.com';
   if (c?.hasError('min')) return 'La cantidad no puede ser menor a cero.';
   if (c?.hasError('pattern')) return FORMATO[key] ?? 'Revisa este dato, parece que le falta algo.';
   return 'Revisa este dato, parece que le falta algo.';
