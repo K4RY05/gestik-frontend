@@ -261,6 +261,7 @@ describe('calcularTotales', () => {
     const t = calcularTotales({ productos: [fila(1, 100)], tipoEntrega: 'Sucursal', envio: 50, descuento: 120 });
     expect(t.envio).toBe(0);
     expect(t.descuento).toBe(120);
+    expect(t.total).toBe(0); // el estimado no se vuelve negativo; el validador marca el descuento
   });
 
   it('calcula el saldo con el anticipo', () => {

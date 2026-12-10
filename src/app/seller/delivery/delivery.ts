@@ -79,7 +79,8 @@ export function calcularTotales(v: any): Totales {
   const conEnvio = v?.tipoEntrega === 'Domicilio' || v?.tipoEntrega === 'Envio';
   const envio = conEnvio ? Math.max(n(v?.envio), 0) : 0;
 
-  const base = subtotal - descuento + envio;
+  // Un descuento mayor al subtotal ya lo marca validarDescuento; el estimado no baja de cero
+  const base = subtotal - Math.min(descuento, subtotal) + envio;
   const iva = redondear(base * TASA_IVA);
   const total = redondear(base + iva);
 

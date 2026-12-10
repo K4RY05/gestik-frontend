@@ -123,7 +123,7 @@
 
         <!-- Cliente nuevo -->
         <ng-container *ngIf="clienteNuevo">
-          <p class="span-2 ayuda" *ngIf="!coincidencias().length">No hay clientes con este teléfono: captura sus datos y se registrará al guardar.</p>
+          <p class="span-2 ayuda" *ngIf="!coincidencias().length && !guardadoOk">No hay clientes con este teléfono: captura sus datos y se registrará al guardar.</p>
 
           <div class="field span-2" [class.is-invalid]="invalido('nombre')" [class.is-valid]="valido('nombre')">
             <label for="f-nombre">Nombre <b class="req">*</b></label>
