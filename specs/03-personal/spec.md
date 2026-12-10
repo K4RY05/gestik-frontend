@@ -1,5 +1,5 @@
 # Spec 03 — Personal: empleados, usuarios y roles
-**Estado:** En implementación · **Depende de:** spec 01, specs 07 y 11 del backend y **specs 14 y 15 del backend** (reactivar empleados y rol en el empleado; disponibilidad del usuario)
+**Estado:** Verificada · **Depende de:** spec 01, specs 07 y 11 del backend y **specs 14 y 15 del backend** (reactivar empleados y rol en el empleado; disponibilidad del usuario)
 
 ## Objetivo
 Que la pantalla "Usuarios y Trabajadores" lea y escriba en la API. Hoy muestra datos fijos y lo que se guarda se pierde al recargar. Se conserva el formulario único: por dentro llama a `/empleados` y `/usuarios` en el orden necesario.
