@@ -4,3 +4,11 @@
   background: var(--g-bg);
   color: var(--g-ink);
 }
+
+.cliente-elegido {
+  margin: 0; padding: 12px 14px;
+  border-left: 6px solid var(--g-green, currentColor); border-radius: var(--g-radius-sm);
+  background: var(--g-green-soft, transparent);
+}
+.sub { margin: 8px 0 0; font-size: 1rem; }
+.tecnicos { border: 0; padding: 0; margin: 0; min-width: 0; }

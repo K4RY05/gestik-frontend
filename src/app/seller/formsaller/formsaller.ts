@@ -2,15 +2,19 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators,
-  AbstractControl, ValidationErrors
+  AbstractControl, ValidationErrors, ValidatorFn
 } from '@angular/forms';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
-import  { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
 import { ToastService } from '../../shared/ui/toast/toast.service';
-import { esperarRespuesta } from '../../shared/ui/espera';
 import { mensajeAmable } from '../../shared/ui/mensajes';
+import { Sesion } from '../../auth/sesion';
+import { ClienteDireccion, controlesClienteDireccion } from '../cliente-direccion';
+import type { Direccion } from '../cliente-direccion';
 
 type Seccion = 'orden' | 'cliente' | 'conceptos' | 'cierre';
 
@@ -28,16 +32,31 @@ interface Totales {
   saldo: number;
 }
 
+export interface Empleado { idEmpleado: number; nombre: string; idSucursal: number | null; idUsuario: number | null; }
+export interface MedioContacto { idMedioContacto: number; nombre: string; }
+export interface MetodoPago { idMetodo: number; tipo: string; }
+export interface EstatusPago { idEstatusPago: number; nombre: string; }
+export interface Disponibilidad { idDisponibilidad: number; nombre: string; }
+export interface Producto { idProducto: number; nombre: string; precio: number; }
+
+const API = '/api/v1/gestik';
+const TASA_IVA = 0.16;
+
 const n = (v: unknown): number => Number(v) || 0;
-const redondear = (x: number): number => Math.round(x * 100) / 100;
+// Half-up a centavos, como ROUND de PostgreSQL (EPSILON evita que 1.005 quede en 1.00)
+const redondear = (x: number): number => Math.round((x + Number.EPSILON) * 100) / 100;
+const vacio = (v: unknown): boolean => v === null || v === undefined || v === '';
 const FILAS_INICIALES = 2;
 
 // ==========================================
 // CÁLCULO DE TOTALES
 // ==========================================
 
-/** Subtotal, IVA, total, anticipo y saldo a partir del valor del formulario (los soportes van sin IVA). */
-function calcularTotales(v: any): Totales {
+/**
+ * Estimado con la fórmula del trigger recalcular_orden_servicio: IVA de cada sección redondeado
+ * por separado y soportes sin IVA. ivaServicio e ivaMaterial son tasas (0.16 o 0).
+ */
+export function calcularTotales(v: any): Totales {
   const suma = (filas: any[], f: (r: any) => number) => (filas ?? []).reduce((s, r) => s + f(r ?? {}), 0);
 
   const baseServicio = suma(v?.datosServicio, r => n(r.muroFirme) + n(r.plafonFalso) + n(r.techo) + n(r.desmontaje));
@@ -45,7 +64,7 @@ function calcularTotales(v: any): Totales {
   const baseSoportes = suma(v?.soportes, r => n(r.cantidad) * n(r.precioUnitario));
 
   const subtotal = redondear(baseServicio + baseMaterial + baseSoportes);
-  const iva = redondear(baseServicio * n(v?.ivaServicio) / 100 + baseMaterial * n(v?.ivaMaterial) / 100);
+  const iva = redondear(redondear(baseServicio * n(v?.ivaServicio)) + redondear(baseMaterial * n(v?.ivaMaterial)));
   const total = redondear(subtotal + iva);
 
   const anticipo = Math.max(n(v?.anticipo), 0);
@@ -68,18 +87,17 @@ function validarFilaServicio(g: AbstractControl): ValidationErrors | null {
   return Object.keys(err).length ? err : null;
 }
 
-/** Fila de material/soporte: una fila vacía es válida; una a medias no. */
+/** Fila de material/soporte: una fila vacía es válida; una a medias no. Precio 0 se permite, como en la API. */
 function validarFilaLinea(g: AbstractControl): ValidationErrors | null {
   const v = g.value ?? {};
   const cant = n(v.cantidad);
-  const precio = n(v.precioUnitario);
   const desc = String(v.descripcion ?? '').trim();
-  if (!cant && !precio && !desc) return null;
+  if (!cant && vacio(v.precioUnitario) && !desc) return null;
 
   const err: ValidationErrors = {};
   if (!desc) err['descripcion'] = true;
   if (cant <= 0) err['cantidad'] = true;
-  if (precio <= 0) err['precioUnitario'] = true;
+  if (vacio(v.precioUnitario) || n(v.precioUnitario) < 0) err['precioUnitario'] = true;
   return Object.keys(err).length ? err : null;
 }
 
@@ -99,16 +117,18 @@ function validarAnticipo(f: AbstractControl): ValidationErrors | null {
   return t.anticipo > t.total ? { anticipoMayor: true } : null;
 }
 
-/** El estatus de pago debe coincidir con el anticipo. */
-function validarEstatus(f: AbstractControl): ValidationErrors | null {
-  const t = calcularTotales(f.value);
-  if (t.total <= 0) return null;
-  const est = f.value?.estatus;
-  const mal =
-    (est === 'Pagado' && t.anticipo < t.total) ||
-    (est === 'Falta por pagar' && !(t.anticipo > 0 && t.anticipo < t.total)) ||
-    (est === 'Sin pagar' && t.anticipo > 0);
-  return mal ? { estatusAnticipo: true } : null;
+/** El estatus de pago debe coincidir con el anticipo. Recibe cómo traducir el id del estatus a su nombre. */
+function validarEstatus(nombreDe: (id: unknown) => string): ValidatorFn {
+  return (f: AbstractControl): ValidationErrors | null => {
+    const t = calcularTotales(f.value);
+    if (t.total <= 0) return null;
+    const est = nombreDe(f.value?.estatus);
+    const mal =
+      (est === 'Pagado' && t.anticipo < t.total) ||
+      (est === 'Anticipo' && !(t.anticipo > 0 && t.anticipo < t.total)) ||
+      (est === 'Sin pagar' && t.anticipo > 0);
+    return mal ? { estatusAnticipo: true } : null;
+  };
 }
 
 @Component({
@@ -131,43 +151,26 @@ export class Formsaller implements OnInit {
   totales: Totales = calcularTotales({});
 
   readonly hoy = this.fechaISO();
-    verPdf = false;
   datosPdf: any = null;
 
-abrirPdf(): void {
-  this.intentoEnvio = true;
-  this.recalcular();
-  if (this.registroForm.invalid) {
-    this.registroForm.markAllAsTouched();
-    this.avisarFaltantes();
-    this.irAlSiguiente();
-    return;
-  }
-  this.datosPdf = { ...this.registroForm.getRawValue(), totales: this.totales };
-  this.verPdf = true;
-}
+  // Catálogos de la API
+  private readonly http = inject(HttpClient);
+  private readonly sesion = inject(Sesion);
+  readonly cargando = signal(true);
+  readonly errorCarga = signal(false);
+  /** Todos los empleados activos: cualquiera puede ser técnico (S2 de la spec 08 del backend). */
+  readonly empleados = signal<Empleado[]>([]);
+  readonly mediosContacto = signal<MedioContacto[]>([]);
+  readonly estatusPago = signal<EstatusPago[]>([]);
+  readonly formasPago = signal<MetodoPago[]>([]);
+  readonly disponibilidades = signal<Disponibilidad[]>([]);
+  readonly catalogoProductos = signal<Producto[]>([]);
 
-  // Catálogos
-  listaEmpleados = [
-    { id: 1, nombre: 'Sin Asignar' },
-    { id: 2, nombre: 'Carlos Ruiz' },
-    { id: 3, nombre: 'Ana Gómez' }
-  ];
-  readonly mediosContacto = ['WhatsApp', 'Facebook', 'Llamada','Mostrador'];
-  readonly horas = this.generarHoras(9 * 60 + 30, 18 * 60, 30); 
-  readonly estatusOpc = ['Pagado', 'Falta por pagar', 'Sin pagar'];
-  readonly disponibilidadOpc = ['Llevar y cobrar soporte', 'Llevar soporte', 'Cliente cuenta con soporte'];
-  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta Credito', 'Tarjeta Debito'];
-  readonly ivaOpc = [{ v: 16, t: '16%' }, { v: 0, t: 'Sin IVA' }];
+  /** Cliente por teléfono y dirección (siempre se pide), compartido con el formato de entrega. */
+  cd!: ClienteDireccion;
 
-  /** Sugerencias para la descripción de material (se puede escribir otra). EJEMPLOS: reemplazar por tu catálogo real. */
-  readonly catalogoMateriales = [
-    'Cable HDMI',
-    'Cable de corriente',
-    'Tornillería y taquetes',
-    'Canaleta',
-    'Extensión eléctrica'
-  ];
+  readonly horas = this.generarHoras(9 * 60 + 30, 18 * 60, 30);
+  readonly ivaOpc = [{ v: TASA_IVA, t: '16%' }, { v: 0, t: 'Sin IVA' }];
 
   // Campos obligatorios (para el resumen de pendientes y el progreso)
   // La fecha de creación no va aquí: se asigna sola y está bloqueada.
@@ -177,9 +180,12 @@ abrirPdf(): void {
     { key: 'fechaInstalacion', label: 'Fecha de instalación', seccion: 'orden' },
     { key: 'horaInstalacion', label: 'Hora de instalación', seccion: 'orden' },
     { key: 'estatus', label: 'Estatus', seccion: 'orden' },
-    { key: 'nombre', label: 'Nombre del cliente', seccion: 'cliente' },
     { key: 'telefono', label: 'Teléfono', seccion: 'cliente' },
-    { key: 'direccion', label: 'Dirección', seccion: 'cliente' },
+    { key: 'idCliente', label: 'Elegir o capturar el cliente', seccion: 'cliente' },
+    { key: 'nombre', label: 'Nombre del cliente', seccion: 'cliente' },
+    { key: 'correo', label: 'Correo del cliente', seccion: 'cliente' },
+    { key: 'idDireccion', label: 'Dirección de instalación', seccion: 'cliente' },
+    { key: 'direccion', label: 'Calle y número', seccion: 'cliente' },
     { key: 'colonia', label: 'Colonia', seccion: 'cliente' },
     { key: 'ciudad', label: 'Ciudad o alcaldía', seccion: 'cliente' },
     { key: 'cp', label: 'Código postal', seccion: 'cliente' },
@@ -191,40 +197,37 @@ abrirPdf(): void {
   ngOnInit(): void {
     this.registroForm = this.fb.group({
       // Orden de servicio
-      folio: [{ value: '(New)', disabled: true }],
+      folio: [{ value: '(Nuevo)', disabled: true }],
       fecha: [{ value: this.hoy, disabled: true }],
-      medioContacto: ['', Validators.required],
-      empleadoResponsable: ['', Validators.required],
+      medioContacto: ['' as number | '', Validators.required],
+      empleadoResponsable: ['' as number | '', Validators.required],
       fechaInstalacion: ['', Validators.required],
       horaInstalacion: ['', Validators.required],
-      estatus: ['Sin pagar', Validators.required],
+      estatus: ['' as number | '', Validators.required],
 
-      // Cliente
-      nombre: ['', [Validators.required, Validators.minLength(3)]],
-      empresa: [''],
-      telefono: ['', [Validators.required, Validators.pattern(/^\d{10}$/)]],
-      direccion: ['', Validators.required],
-      colonia: ['', Validators.required],
-      ciudad: ['', Validators.required],
-      cp: ['', [Validators.required, Validators.pattern(/^\d{5}$/)]],
-      referencias: [''],
+      // Cliente (por teléfono) y dirección de la instalación
+      ...controlesClienteDireccion(),
 
       // Tablas dinámicas
       datosServicio: this.fb.array(Array.from({ length: FILAS_INICIALES }, () => this.crearFilaServicio())),
       materiales: this.fb.array(Array.from({ length: FILAS_INICIALES }, () => this.crearFilaMaterial())),
       soportes: this.fb.array(Array.from({ length: FILAS_INICIALES }, () => this.crearFilaSoporte())),
-      disponibilidad: [''],
+      disponibilidad: ['' as number | ''],
 
-      // IVA (servicio y material; los soportes van sin IVA)
+      // IVA como tasa (servicio y material; los soportes van sin IVA)
       ivaServicio: [0],
       ivaMaterial: [0],
 
       // Cierre
-      observaciones: [''],
-      formaPago: ['', Validators.required],
+      observaciones: ['', Validators.maxLength(500)],
+      formaPago: ['' as number | '', Validators.required],
       anticipo: [null as number | null, Validators.min(0)],
-      instaladores: this.fb.array([this.fb.control('', Validators.required)])
-    }, { validators: [validarConceptos, validarAnticipo, validarEstatus] });
+      // Técnicos (opcional): ids de empleado; se asignan después de crear la orden
+      tecnicos: [[] as number[]]
+    }, { validators: [validarConceptos, validarAnticipo, validarEstatus(id => this.nombreEstatus(id))] });
+
+    this.cd = new ClienteDireccion(this.registroForm, this.http, () => true, () => this.recalcular());
+    this.cd.actualizarValidadores();
 
     // Estatus y anticipo van ligados en los dos sentidos
     this.registroForm.get('estatus')!.valueChanges.subscribe(v => this.anticipoDesdeEstatus(v));
@@ -232,6 +235,76 @@ abrirPdf(): void {
 
     this.registroForm.valueChanges.subscribe(() => this.recalcular());
     this.recalcular();
+    this.cargar();
+  }
+
+  /** Carga los catálogos y propone responsable y estatus. */
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.errorCarga.set(false);
+    try {
+      const get = <T>(ruta: string) => firstValueFrom(this.http.get<T[]>(`${API}/${ruta}`));
+      const [empleados, medios, estatus, metodos, disponibilidades, productos] = await Promise.all([
+        get<Empleado>('empleados'),
+        get<MedioContacto>('medios-contacto'),
+        get<EstatusPago>('estatus-pago'),
+        get<MetodoPago>('metodos-pago'),
+        get<Disponibilidad>('disponibilidades'),
+        get<Producto>('productos'),
+      ]);
+      this.empleados.set(empleados);
+      this.mediosContacto.set(medios);
+      this.estatusPago.set(estatus);
+      this.formasPago.set(metodos);
+      this.disponibilidades.set(disponibilidades);
+      this.catalogoProductos.set(productos);
+      this.proponer();
+    } catch {
+      this.errorCarga.set(true);
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  /** Responsable: el empleado del usuario en sesión. Estatus: «Sin pagar», como antes. */
+  private proponer(): void {
+    const f = this.registroForm;
+    if (vacio(f.get('empleadoResponsable')!.value)) {
+      const idUsuario = this.sesion.usuario()?.idUsuario;
+      const propio = this.responsables.find(e => idUsuario != null && e.idUsuario === idUsuario);
+      if (propio) f.get('empleadoResponsable')!.setValue(propio.idEmpleado);
+    }
+    if (vacio(f.get('estatus')!.value)) f.get('estatus')!.setValue(this.idEstatus('Sin pagar'), { emitEvent: false });
+    this.recalcular();
+  }
+
+  /** El responsable genera el folio: sin sucursal la BD no puede asignarlo. */
+  get responsables(): Empleado[] { return this.empleados().filter(e => e.idSucursal != null); }
+
+  nombreEstatus(id: unknown): string {
+    return this.estatusPago().find(e => e.idEstatusPago === id)?.nombre ?? '';
+  }
+
+  private idEstatus(nombre: string): number | '' {
+    return this.estatusPago().find(e => e.nombre === nombre)?.idEstatusPago ?? '';
+  }
+
+  // Cliente y dirección (la plantilla usa estos nombres)
+  get clienteNuevo() { return this.cd.clienteNuevo; }
+  get direccionNueva() { return this.cd.direccionNueva; }
+  get clienteElegido() { return this.cd.clienteElegido; }
+  get coincidencias() { return this.cd.coincidencias; }
+  get buscandoCliente() { return this.cd.buscando; }
+  get direcciones() { return this.cd.direcciones; }
+  otroCliente(): void { this.cd.otroCliente(); }
+  textoDireccion(d: Direccion): string { return this.cd.textoDireccion(d); }
+
+  // Técnicos
+  tecnicoElegido(id: number): boolean { return (this.registroForm.get('tecnicos')!.value as number[]).includes(id); }
+  alternarTecnico(id: number): void {
+    const c = this.registroForm.get('tecnicos')!;
+    const actual: number[] = c.value;
+    c.setValue(actual.includes(id) ? actual.filter(x => x !== id) : [...actual, id]);
   }
 
   // ==========================================
@@ -240,7 +313,6 @@ abrirPdf(): void {
   get datosServicio(): FormArray { return this.registroForm.get('datosServicio') as FormArray; }
   get materiales(): FormArray { return this.registroForm.get('materiales') as FormArray; }
   get soportes(): FormArray { return this.registroForm.get('soportes') as FormArray; }
-  get instaladores(): FormArray { return this.registroForm.get('instaladores') as FormArray; }
 
   private sumaTotales(arr: FormArray): number {
     return arr.controls.reduce((acc, c) => acc + n(c.get('total')?.value), 0);
@@ -248,7 +320,7 @@ abrirPdf(): void {
 
   private totalesSeccion(arr: FormArray, ivaKey: string) {
     const base = this.sumaTotales(arr);
-    const iva = base * (n(this.registroForm.get(ivaKey)?.value) / 100);
+    const iva = redondear(base * n(this.registroForm.get(ivaKey)?.value));
     return { base, iva, total: base + iva };
   }
 
@@ -285,32 +357,42 @@ abrirPdf(): void {
     return fila;
   }
 
-  private crearFilaLinea(): FormGroup {
+  private crearFilaLinea(conProducto = false): FormGroup {
     const fila = this.fb.group({
+      ...(conProducto ? { idProducto: [null as number | null] } : {}),
       cantidad: [null as number | null],
       descripcion: [''],
       precioUnitario: [null as number | null],
       total: [{ value: 0, disabled: true }]
     }, { validators: validarFilaLinea });
 
-    fila.valueChanges.subscribe(v => {
+    fila.valueChanges.subscribe((v: any) => {
       fila.get('total')?.setValue(n(v.cantidad) * n(v.precioUnitario), { emitEvent: false });
     });
     return fila;
   }
 
-  crearFilaMaterial(): FormGroup { return this.crearFilaLinea(); }
+  crearFilaMaterial(): FormGroup { return this.crearFilaLinea(true); }
   crearFilaSoporte(): FormGroup { return this.crearFilaLinea(); }
 
   addFilaServicio(): void { this.datosServicio.push(this.crearFilaServicio()); }
   addFilaMaterial(): void { this.materiales.push(this.crearFilaMaterial()); }
   addFilaSoporte(): void { this.soportes.push(this.crearFilaSoporte()); }
-  addInstalador(): void { this.instaladores.push(this.fb.control('', Validators.required)); }
 
   removeFilaServicio(i: number): void { if (this.datosServicio.length > 1) this.datosServicio.removeAt(i); }
   removeFilaMaterial(i: number): void { if (this.materiales.length > 1) this.materiales.removeAt(i); }
   removeFilaSoporte(i: number): void { if (this.soportes.length > 1) this.soportes.removeAt(i); }
-  removeInstalador(i: number): void { if (this.instaladores.length > 1) this.instaladores.removeAt(i); }
+
+  /** Al escribir un material: lo liga al producto si coincide exacto, pone cantidad 1 y el precio de lista si está vacío. */
+  alEscribirMaterial(ev: Event, i: number): void {
+    const fila = this.materiales.at(i);
+    const desc = ((ev.target as HTMLInputElement).value ?? '').trim();
+    const prod = this.catalogoProductos().find(p => p.nombre.toLowerCase() === desc.toLowerCase());
+    const cambios: { idProducto: number | null; cantidad?: number; precioUnitario?: number } = { idProducto: prod?.idProducto ?? null };
+    if (desc && !n(fila.get('cantidad')?.value)) cambios.cantidad = 1;
+    if (prod && vacio(fila.get('precioUnitario')?.value)) cambios.precioUnitario = prod.precio;
+    fila.patchValue(cambios);
+  }
 
   // ==========================================
   // PAGO: ESTATUS LIGADO AL ANTICIPO
@@ -326,12 +408,13 @@ abrirPdf(): void {
   private estatusDesdeAnticipo(anticipo: number): void {
     const total = this.totales.total;
     if (total <= 0) return;
-    const estatus = anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Falta por pagar' : 'Sin pagar';
-    this.registroForm.get('estatus')!.setValue(estatus, { emitEvent: false });
+    const estatus = this.idEstatus(anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Anticipo' : 'Sin pagar');
+    if (estatus !== '') this.registroForm.get('estatus')!.setValue(estatus, { emitEvent: false });
   }
 
   /** Al elegir el estatus se ajusta el anticipo. */
-  private anticipoDesdeEstatus(estatus: string): void {
+  private anticipoDesdeEstatus(id: unknown): void {
+    const estatus = this.nombreEstatus(id);
     const anticipo = this.registroForm.get('anticipo')!;
     const total = this.totales.total;
 
@@ -339,7 +422,7 @@ abrirPdf(): void {
       anticipo.setValue(total > 0 ? total : null, { emitEvent: false });
     } else if (estatus === 'Sin pagar') {
       anticipo.setValue(null, { emitEvent: false });
-    } else if (estatus === 'Falta por pagar') {
+    } else if (estatus === 'Anticipo') {
       const a = n(anticipo.value);
       if (a <= 0 || (total > 0 && a >= total)) {
         anticipo.setValue(null, { emitEvent: false });
@@ -350,8 +433,8 @@ abrirPdf(): void {
 
   /** Texto de ayuda cuando el anticipo no cuadra con el estatus. */
   get mensajeEstatus(): string {
-    const est = this.registroForm.get('estatus')?.value;
-    if (est === 'Falta por pagar') return 'Captura cuánto pagó el cliente (menos que el total).';
+    const est = this.nombreEstatus(this.registroForm.get('estatus')?.value);
+    if (est === 'Anticipo') return 'Captura cuánto pagó el cliente (menos que el total).';
     if (est === 'Sin pagar') return 'Sin pagar no lleva anticipo.';
     return 'Pagado requiere que el anticipo sea igual al total.';
   }
@@ -369,10 +452,6 @@ abrirPdf(): void {
     return !!c && c.valid && c.touched && !!c.value;
   }
 
-  invalidoCtrl(c: AbstractControl): boolean {
-    return c.invalid && (c.touched || this.intentoEnvio);
-  }
-
   celdaInvalida(fila: AbstractControl, campo: string): boolean {
     return !!fila.errors?.[campo] && (this.intentoEnvio || fila.touched);
   }
@@ -383,25 +462,20 @@ abrirPdf(): void {
 
   private recalcular(): void {
     const f = this.registroForm;
-
     const totalPrevio = this.totales.total;
     this.totales = calcularTotales(f.value);
 
     // Si está marcado como Pagado y el total cambia, el anticipo sigue al total
-    if (f.get('estatus')!.value === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
+    if (this.nombreEstatus(f.get('estatus')!.value) === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
       f.get('anticipo')!.setValue(this.totales.total, { emitEvent: false });
       this.totales = calcularTotales(f.value);
     }
 
     const out: Pendiente[] = [];
-
-    for (const r of this.requeridos) {
+    const aplicables = this.requeridos.filter(r => this.cd?.aplica(r.key) ?? true);
+    for (const r of aplicables) {
       if (f.get(r.key)?.invalid) out.push({ label: r.label, seccion: r.seccion, id: 'f-' + r.key });
     }
-
-    this.instaladores.controls.forEach((c, i) => {
-      if (c.invalid) out.push({ label: `Instalador ${i + 1}`, seccion: 'cierre', id: `f-instalador-${i}` });
-    });
 
     this.datosServicio.controls.forEach((c, i) => {
       if (c.errors?.['tamanoPantallas'])
@@ -427,7 +501,6 @@ abrirPdf(): void {
     if (f.hasError('sinConceptos')) {
       out.push({ label: 'Agrega al menos un servicio, material o soporte', seccion: 'conceptos', id: 'svc-0-tamanoPantallas' });
     }
-
     if (f.hasError('anticipoMayor')) {
       out.push({ label: 'El anticipo es mayor al total', seccion: 'cierre', id: 'f-anticipo' });
     }
@@ -439,7 +512,7 @@ abrirPdf(): void {
     }
 
     this.faltantes = out;
-    const total = this.requeridos.length + 2; // + instaladores + conceptos
+    const total = aplicables.length + 1; // + conceptos
     this.progreso = Math.max(0, Math.round(((total - out.length) / total) * 100));
   }
 
@@ -517,16 +590,7 @@ abrirPdf(): void {
       this.irAlSiguiente();
       return;
     }
-
-    // getRawValue incluye la fecha de creación (bloqueada) y los totales de cada fila
-    const datosFinales = { ...this.registroForm.getRawValue(), totales: this.totales };
-    this.guardando.set(true);
-    console.log('Datos listos para enviar a la base de datos:', datosFinales);
-    await esperarRespuesta();
-    this.guardando.set(false);
-    this.guardadoOk = true;
-    this.toast.exito('¡Listo! Registro guardado', 'El registro de servicio quedó guardado correctamente.');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // shortcut: aún no se envía a la API; T03 de la spec 05 agrega el guardado
   }
 
   /** Aviso amable cuando faltan datos: dice cuántos y que se marcaron en rojo. */
@@ -536,6 +600,11 @@ abrirPdf(): void {
       n === 1 ? 'Falta 1 dato para continuar' : `Faltan ${n} datos para continuar`,
       'Te llevamos al primero. Los que faltan están marcados en rojo.'
     );
+  }
+
+  /** La hoja se arma con lo que guardó el servidor; antes de guardar no hay folio. */
+  abrirPdf(): void {
+    // shortcut: sin datos hasta T03 de la spec 05, que arma la hoja con ordenAPdf
   }
 
   goToMain(): void {
