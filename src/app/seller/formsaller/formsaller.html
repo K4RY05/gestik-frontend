@@ -6,7 +6,7 @@
   <!-- Encabezado -->
   <header class="encabezado">
     <div>
-      <h1>Registro de servicio</h1>
+      <h1>{{ esEdicion ? 'Editar orden ' + (ordenOriginal?.folio ?? '') : 'Registro de servicio' }}</h1>
       <p class="ayuda">Los datos marcados con <b class="req">*</b> son obligatorios. Al presionar <kbd>Enter</kbd> pasas al siguiente dato.</p>
     </div>
     <div class="meta">
@@ -25,6 +25,12 @@
     <span>Cargando empleados, productos y catálogos…</span>
   </div>
 
+  <div class="alerta alerta-error" *ngIf="noEncontrada()" role="alert">
+    <strong>No encontramos esa orden</strong>
+    <span>No existe o ya fue cancelada.</span>
+    <div class="alerta-lista"><button type="button" (click)="goToMain()">Volver al panel</button></div>
+  </div>
+
   <div class="alerta alerta-error" *ngIf="errorCarga()" role="alert">
     <strong>No pudimos cargar los catálogos</strong>
     <span>Sin ellos no se puede capturar la orden.</span>
@@ -32,7 +38,7 @@
   </div>
 
   <div class="alerta alerta-ok" *ngIf="guardadoOk" role="status">
-    <span>Orden {{ ordenGuardada?.folio }} guardada. Los importes son los que confirmó el servidor.</span>
+    <span>Orden {{ ordenGuardada?.folio }} {{ esEdicion ? 'actualizada' : 'guardada' }}. Los importes son los que confirmó el servidor.</span>
   </div>
 
   <div class="alerta alerta-error" *ngIf="intentoEnvio && faltantes.length" role="alert">
@@ -74,7 +80,7 @@
 
         <div class="field" [class.is-invalid]="invalido('fechaInstalacion')" [class.is-valid]="valido('fechaInstalacion')">
           <label for="f-fechaInstalacion">Fecha de instalación <b class="req">*</b></label>
-          <input id="f-fechaInstalacion" type="date" formControlName="fechaInstalacion" [min]="hoy">
+          <input id="f-fechaInstalacion" type="date" formControlName="fechaInstalacion" [min]="minFecha">
           <small class="msg" *ngIf="invalido('fechaInstalacion')">{{ mensaje('fechaInstalacion') }}</small>
         </div>
 
@@ -446,11 +452,12 @@
       <span>Saldo</span>{{ saldo | currency:'MXN':'symbol-narrow':'1.2-2' }}
     </div>
     <div class="acciones">
-      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
+      <button type="submit" class="btn btn-guardar" [disabled]="cargando() || errorCarga() || noEncontrada() || guardadoOk" [class.is-loading]="guardando()" [attr.aria-busy]="guardando()">
         {{ guardando() ? 'Guardando…' : 'Guardar' }}
       </button>
       <button type="button" class="btn btn-orden" (click)="abrirPdf()" [disabled]="!guardadoOk">Imprimir</button>
-      <button type="button" class="btn btn-orden" *ngIf="guardadoOk" (click)="nuevo()">Capturar otro</button>
+      <button type="button" class="btn btn-orden" *ngIf="guardadoOk && !esEdicion" (click)="nuevo()">Capturar otro</button>
+      <button type="button" class="btn btn-orden" *ngIf="guardadoOk && esEdicion" (click)="goToMain()">Volver al panel</button>
       <button type="button" class="btn btn-salir" (click)="goToMain()">Salir</button>
     </div>
   </div>

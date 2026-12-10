@@ -31,6 +31,7 @@ export function mensajeAmable(key: string, c: AbstractControl | null | undefined
   if (c?.hasError('minlength')) return 'Parece muy corto. Escribe al menos 3 letras.';
   if (c?.hasError('maxlength')) return `Es muy largo: máximo ${c.getError('maxlength').requiredLength} caracteres.`;
   if (c?.hasError('email')) return 'Revisa el correo. Ejemplo: nombre@correo.com';
+  if (c?.hasError('fechaPasada')) return 'La fecha no puede ser anterior a hoy.';
   if (c?.hasError('min')) return 'La cantidad no puede ser menor a cero.';
   if (c?.hasError('pattern')) return FORMATO[key] ?? 'Revisa este dato, parece que le falta algo.';
   return 'Revisa este dato, parece que le falta algo.';

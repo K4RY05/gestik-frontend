@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Mainsaller } from './mainsaller';
 import { Sesion } from '../../auth/sesion';
 
@@ -127,5 +127,15 @@ describe('Mainsaller', () => {
     http.expectOne(`${API}/entregas`).flush([]);
     await hecho;
     expect(component.porCancelar()).toBeNull();
+  });
+
+  it('«Editar» navega al formulario con el id del folio', async () => {
+    await responder();
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.editarOrden(component.ordenes()[0]);
+    component.editarEntrega(component.entregas()[0]);
+    expect(nav).toHaveBeenCalledWith(['/seller/form', 4]);
+    expect(nav).toHaveBeenCalledWith(['/seller/delivery', 3]);
   });
 });
