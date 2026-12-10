@@ -1,1 +1,17 @@
 /* La estructura del panel vive en src/styles/panel.css. */
+
+.alerta-panel {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0; padding: 12px 16px; border-radius: var(--g-radius-sm);
+  background: var(--g-red-soft); color: var(--g-red);
+}
+.lista-archivos { display: grid; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+.lista-archivos li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 12px;
+  border: 1px solid var(--g-line-soft); border-radius: var(--g-radius-sm);
+}
+.link-archivo {
+  padding: 0; border: 0; background: none; color: var(--g-blue); font: inherit; font-weight: 700;
+  text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; text-align: left;
+}
+.msg-error { display: block; margin-top: 6px; color: var(--g-red); font-weight: 600; }
