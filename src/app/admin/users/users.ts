@@ -8,6 +8,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { statusTone } from '../../shared/ui/status';
 import { ToastService } from '../../shared/ui/toast/toast.service';
+import { Sesion } from '../../auth/sesion';
 
 export interface Rol {
   idRol: number;
@@ -68,6 +69,8 @@ export class Users {
   // Retroalimentación visual
   readonly tono = statusTone;
   readonly guardando = signal(false);
+  readonly cambiandoEstado = signal(false);
+  private readonly sesion = inject(Sesion);
   private readonly toast = inject(ToastService);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
@@ -234,6 +237,30 @@ export class Users {
       await firstValueFrom(this.http.put(`${API}/usuarios/${f.idUsuario}`, usuario));
     }
     await firstValueFrom(this.http.put(`${API}/empleados/${f.idEmpleado}`, { ...empleado, idUsuario: f.idUsuario }));
+  }
+
+  // --- Activar / Desactivar (RF-03-05) ---
+  /** RN-03-03: quien tiene la sesión abierta no puede quitarse el acceso. */
+  esPropio(e: Empleado): boolean {
+    return e.idUsuario !== null && e.idUsuario === this.sesion.usuario()?.idUsuario;
+  }
+
+  async toggleEstado(e: Empleado): Promise<void> {
+    if (this.cambiandoEstado() || (e.activo && this.esPropio(e))) return;
+    const url = `${API}/empleados/${e.idEmpleado}`;
+    this.cambiandoEstado.set(true);
+    try {
+      await firstValueFrom(e.activo ? this.http.delete(url) : this.http.patch(`${url}/reactivar`, null));
+      this.toast.info(
+        e.activo ? 'Trabajador desactivado' : 'Trabajador activado',
+        e.activo ? `${e.nombre} ya no podrá entrar al sistema.` : `${e.nombre} ya puede entrar con su contraseña de antes.`
+      );
+      await this.cargar();
+    } catch {
+      // el interceptor ya avisó
+    } finally {
+      this.cambiandoEstado.set(false);
+    }
   }
 
   onFilterChange(): void {

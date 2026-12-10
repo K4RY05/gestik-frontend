@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Users } from './users';
+import { Sesion } from '../../auth/sesion';
 
 const API = '/api/v1/gestik';
 const rol = { idRol: 2, nombreRol: 'Vendedor' };
@@ -130,5 +131,35 @@ describe('Users', () => {
     }
     http.expectNone(`${API}/empleados`);
     http.expectNone(`${API}/usuarios`);
+  });
+
+  it('activa a un inactivo y desactiva a un activo', async () => {
+    await responder([], [empleado]);
+    const activar = component.toggleEstado(component.empleados()[0]);
+    const patch = http.expectOne(`${API}/empleados/7/reactivar`);
+    expect(patch.request.method).toBe('PATCH');
+    patch.flush({});
+    await tick();
+    await responder();
+    await activar;
+    expect(component.countActivos).toBe(1);
+
+    const desactivar = component.toggleEstado(component.empleados()[0]);
+    const baja = http.expectOne(`${API}/empleados/7`);
+    expect(baja.request.method).toBe('DELETE');
+    baja.flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
+    await responder([], [empleado]);
+    await desactivar;
+    expect(component.countActivos).toBe(0);
+  });
+
+  it('el administrador no puede desactivarse a sí mismo', async () => {
+    vi.spyOn(TestBed.inject(Sesion), 'usuario').mockReturnValue(
+      { idUsuario: 30, nombreUsuario: 'agomez', idRol: 1, nombreRol: 'Administrador' });
+    await responder();
+    expect(component.esPropio(component.empleados()[0])).toBe(true);
+    await component.toggleEstado(component.empleados()[0]);
+    http.expectNone(`${API}/empleados/7`);
   });
 });
