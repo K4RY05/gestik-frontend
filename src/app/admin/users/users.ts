@@ -43,6 +43,14 @@ export interface FormularioPersonal {
   idRol: number;
   nombreUsuario: string;
   password: string;
+  /** El nombre que ya tiene en la BD: si no cambia, no hace falta consultar su disponibilidad. */
+  nombreUsuarioGuardado: string | null;
+}
+
+interface DatosUsuario {
+  nombreUsuario: string;
+  idRol: number;
+  password?: string;
 }
 
 interface Respuesta<T> {
@@ -70,6 +78,8 @@ export class Users {
   readonly tono = statusTone;
   readonly guardando = signal(false);
   readonly cambiandoEstado = signal(false);
+  /** Nombre que la API dijo que ya está ocupado; se muestra junto al campo. */
+  readonly usuarioOcupado = signal<string | null>(null);
   private readonly sesion = inject(Sesion);
   private readonly toast = inject(ToastService);
   private readonly http = inject(HttpClient);
@@ -127,6 +137,7 @@ export class Users {
   openCreateModal(): void {
     this.isEditing = false;
     this.form = this.formularioVacio();
+    this.usuarioOcupado.set(null);
     this.isModalOpen = true;
   }
 
@@ -141,7 +152,9 @@ export class Users {
       idRol: e.idRol ?? this.roles()[0]?.idRol ?? 0,
       nombreUsuario: e.nombreUsuario ?? '',
       password: '',
+      nombreUsuarioGuardado: e.nombreUsuario,
     };
+    this.usuarioOcupado.set(null);
     this.isModalOpen = true;
   }
 
@@ -187,7 +200,7 @@ export class Users {
     const editando = this.isEditing;
     const nombre = f.nombre.trim();
     const empleado = { nombre, correo: f.correo.trim() || null, idSucursal: f.idSucursal };
-    const usuario = {
+    const usuario: DatosUsuario = {
       nombreUsuario: f.nombreUsuario.trim(),
       idRol: f.idRol,
       ...(f.password ? { password: f.password } : {}),
@@ -211,30 +224,42 @@ export class Users {
     await this.cargar();
   }
 
-  private async registrar(empleado: object, usuario: object): Promise<void> {
-    const creado = await firstValueFrom(this.http.post<Respuesta<Empleado>>(`${API}/empleados`, empleado));
-    const idEmpleado = creado.datos.idEmpleado;
-    let idUsuario: number | null = null;
+  /** RF-03-03 paso 1: si el nombre ya está ocupado no se escribe nada en la BD. */
+  private async asegurarDisponible(nombreUsuario: string): Promise<void> {
+    const { disponible } = await firstValueFrom(this.http.get<{ disponible: boolean }>(
+      `${API}/usuarios/disponible`, { params: { nombreUsuario } }));
+    if (!disponible) {
+      this.usuarioOcupado.set(nombreUsuario);
+      this.toast.error('Usuario no disponible', `"${nombreUsuario}" ya lo usa otra persona. Elige otro.`);
+      throw new Error('usuario ocupado');
+    }
+  }
+
+  private async registrar(empleado: object, usuario: DatosUsuario): Promise<void> {
+    await this.asegurarDisponible(usuario.nombreUsuario);
+    const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
+    const idUsuario = cuenta.datos.idUsuario;
     try {
-      const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
-      idUsuario = cuenta.datos.idUsuario;
-      await firstValueFrom(this.http.put(`${API}/empleados/${idEmpleado}`, { ...empleado, idUsuario }));
+      await firstValueFrom(this.http.post(`${API}/empleados`, { ...empleado, idUsuario }));
     } catch (error) {
-      // RF-03-03: no deja un empleado activo a medias ni un acceso suelto
-      await firstValueFrom(this.http.delete(`${API}/empleados/${idEmpleado}`)).catch(() => undefined);
-      if (idUsuario !== null) {
-        await firstValueFrom(this.http.delete(`${API}/usuarios/${idUsuario}`)).catch(() => undefined);
-      }
+      // RF-03-03: sin empleado no debe quedar un acceso suelto
+      await firstValueFrom(this.http.delete(`${API}/usuarios/${idUsuario}`)).catch(() => undefined);
       throw error;
     }
   }
 
-  private async editar(f: FormularioPersonal, empleado: object, usuario: object): Promise<void> {
+  private async editar(f: FormularioPersonal, empleado: object, usuario: DatosUsuario): Promise<void> {
+    if (usuario.nombreUsuario !== f.nombreUsuarioGuardado) {
+      await this.asegurarDisponible(usuario.nombreUsuario);
+    }
     if (f.idUsuario === null) {
       const cuenta = await firstValueFrom(this.http.post<Respuesta<{ idUsuario: number }>>(`${API}/usuarios`, usuario));
-      f.idUsuario = cuenta.datos.idUsuario; // si el PUT falla, el reintento edita este acceso en vez de duplicarlo
+      // si el PUT falla, el reintento edita este acceso en vez de duplicarlo
+      f.idUsuario = cuenta.datos.idUsuario;
+      f.nombreUsuarioGuardado = usuario.nombreUsuario;
     } else {
       await firstValueFrom(this.http.put(`${API}/usuarios/${f.idUsuario}`, usuario));
+      f.nombreUsuarioGuardado = usuario.nombreUsuario;
     }
     await firstValueFrom(this.http.put(`${API}/empleados/${f.idEmpleado}`, { ...empleado, idUsuario: f.idUsuario }));
   }
@@ -338,6 +363,7 @@ export class Users {
       idRol: this.roles()[0]?.idRol ?? 0,
       nombreUsuario: '',
       password: '',
+      nombreUsuarioGuardado: null,
     };
   }
 

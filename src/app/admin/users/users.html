@@ -363,10 +363,13 @@
               placeholder="Ej. cmendoza"
               required
               autocomplete="off"
+              (ngModelChange)="usuarioOcupado.set(null)"
               #campoUsuario="ngModel"
             />
             @if (campoUsuario.touched && !usuarioValido) {
               <small class="ui-hint ui-hint--error"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>De 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.</small>
+            } @else if (usuarioOcupado()) {
+              <small class="ui-hint ui-hint--error" role="alert"><span class="ui-ico ui-ico--alert" aria-hidden="true"></span>"{{ usuarioOcupado() }}" ya lo usa otra persona (quizá alguien dado de baja). Elige otro.</small>
             }
           </div>
 

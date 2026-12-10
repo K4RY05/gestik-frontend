@@ -63,24 +63,25 @@ describe('Users', () => {
     nombre: ' Luis Paz ', correo: '', nombreUsuario: 'lpaz', password: 'secreta123', ...datos,
   });
 
-  it('registra empleado, usuario y los liga, en ese orden', async () => {
+  const disponible = (nombre: string, libre: boolean) =>
+    http.expectOne(`${API}/usuarios/disponible?nombreUsuario=${nombre}`).flush({ disponible: libre });
+
+  it('consulta el usuario, lo crea y crea al empleado ya ligado, en ese orden', async () => {
     await responder([]);
     component.openCreateModal();
     capturar({});
     const guardado = enviar();
 
-    const alta = http.expectOne(`${API}/empleados`);
-    expect(alta.request.body).toEqual({ nombre: 'Luis Paz', correo: null, idSucursal: 1 });
-    alta.flush({ datos: { idEmpleado: 9 } }, { status: 201, statusText: 'Created' });
+    disponible('lpaz', true);
     await tick();
     const cuenta = http.expectOne(`${API}/usuarios`);
     expect(cuenta.request.body).toEqual({ nombreUsuario: 'lpaz', idRol: 2, password: 'secreta123' });
     cuenta.flush({ datos: { idUsuario: 40 } }, { status: 201, statusText: 'Created' });
     await tick();
-    const liga = http.expectOne(`${API}/empleados/9`);
-    expect(liga.request.method).toBe('PUT');
-    expect(liga.request.body).toEqual({ nombre: 'Luis Paz', correo: null, idSucursal: 1, idUsuario: 40 });
-    liga.flush({});
+    const alta = http.expectOne(`${API}/empleados`);
+    expect(alta.request.method).toBe('POST');
+    expect(alta.request.body).toEqual({ nombre: 'Luis Paz', correo: null, idSucursal: 1, idUsuario: 40 });
+    alta.flush({}, { status: 201, statusText: 'Created' });
     await tick();
     await responder();
     await guardado;
@@ -88,21 +89,46 @@ describe('Users', () => {
     expect(component.form.password).toBe('');
   });
 
-  it('si el usuario se rechaza, da de baja al empleado nuevo y deja el formulario abierto', async () => {
+  it('si el usuario no está disponible no crea nada y deja el formulario abierto', async () => {
     await responder([]);
     component.openCreateModal();
     capturar({});
     const guardado = enviar();
-    http.expectOne(`${API}/empleados`).flush({ datos: { idEmpleado: 9 } }, { status: 201, statusText: 'Created' });
+    disponible('lpaz', false);
+    await guardado;
+    http.expectNone(`${API}/usuarios`);
+    http.expectNone(`${API}/empleados`);
+    expect(component.isModalOpen).toBe(true);
+    expect(component.usuarioOcupado()).toBe('lpaz');
+  });
+
+  it('si el empleado se rechaza, da de baja al usuario recién creado', async () => {
+    await responder([]);
+    component.openCreateModal();
+    capturar({});
+    const guardado = enviar();
+    disponible('lpaz', true);
     await tick();
-    http.expectOne(`${API}/usuarios`).flush({ mensaje: 'Usuario repetido' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne(`${API}/usuarios`).flush({ datos: { idUsuario: 40 } }, { status: 201, statusText: 'Created' });
     await tick();
-    const baja = http.expectOne(`${API}/empleados/9`);
+    http.expectOne(`${API}/empleados`).flush({ mensaje: 'Sucursal inactiva' }, { status: 400, statusText: 'Bad Request' });
+    await tick();
+    const baja = http.expectOne(`${API}/usuarios/40`);
     expect(baja.request.method).toBe('DELETE');
     baja.flush(null, { status: 204, statusText: 'No Content' });
     await guardado;
     expect(component.isModalOpen).toBe(true);
-    expect(component.form.nombreUsuario).toBe('lpaz');
+  });
+
+  it('al editar con otro nombre de usuario primero consulta si está libre', async () => {
+    await responder();
+    component.openEditModal(component.empleados()[0]);
+    component.form.nombreUsuario = 'agomez2';
+    const guardado = enviar();
+    disponible('agomez2', false);
+    await guardado;
+    http.expectNone(`${API}/usuarios/30`);
+    expect(component.isModalOpen).toBe(true);
   });
 
   it('al editar con la contraseña en blanco no la envía', async () => {
