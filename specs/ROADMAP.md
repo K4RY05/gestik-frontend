@@ -5,8 +5,8 @@
 | 01 | [conexion-sesion](01-conexion-sesion/spec.md) | Proxy, `HttpClient`, login, guards por rol, errores | Completo | Verificada |
 | 02 | [productos](02-productos/spec.md) | Productos y categorías | ⚡ | Verificada |
 | 03 | [personal](03-personal/spec.md) | Empleados, usuarios y roles | Completo | Verificada |
-| 04 | entregas | Catálogos, clientes, direcciones y formato de entrega | Completo | Pendiente |
-| 05 | ordenes-servicio | Alta de orden, técnicos, listados de vendedor e instalador | Completo | Pendiente |
+| 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Aprobada |
+| 05 | ordenes-servicio | Alta de orden, técnicos, listados de vendedor (órdenes y entregas: editar y cancelar) e instalador | Completo | Pendiente |
 | 06 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
 
 ## Diferencias front ↔ API (resolver en su spec)
@@ -16,7 +16,7 @@
 | 02, 03 | Activar y desactivar registros | Solo baja lógica; los listados traen activos |
 | 03 | Empleado y usuario en un solo formulario | Dos recursos: `/empleados` y `/usuarios` |
 | 03 | Sucursales "Central" y "Norte" | "Sucursal Texcoco" y "Sucursal Plutarco" |
-| 04 | El precio **ya incluye** IVA | El IVA se **suma** al subtotal: los totales no coinciden |
+| 04 | El precio **ya incluye** IVA | El IVA se **suma** al subtotal → se adopta el de la API (2026-12-10) |
 | 04, 05 | Cliente y dirección en texto libre | Pide `idCliente` e `idDireccion` existentes |
 | 04, 05 | "Falta por pagar", "Llamada", "Tarjeta Credito" | "Anticipo", "Teléfono", "Tarjeta de Credito": cargar catálogos |
 | 04, 05 | IVA en porcentaje (16) | Tasa decimal (0.16) |

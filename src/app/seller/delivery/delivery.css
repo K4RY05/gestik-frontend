@@ -13,10 +13,6 @@
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
 .span-3 { grid-column: span 3; }
 .sub { margin: 8px 0 0; padding-top: 0; border-top: 0; }
-.sucursal-info {
-  display: flex; flex-wrap: wrap; gap: 4px 16px;
-  color: var(--g-muted); font-size: var(--g-fs-sm);
-}
 .resumen .sel-iva { width: 110px; }
 
 @media (max-width: 760px) {

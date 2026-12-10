@@ -7,9 +7,11 @@ import {
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { Sesion } from '../../auth/sesion';
 import { DeliveryPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf'; // ajusta la ruta a donde quedó tu componente
 import { ToastService } from '../../shared/ui/toast/toast.service';
-import { esperarRespuesta } from '../../shared/ui/espera';
 import { mensajeAmable } from '../../shared/ui/mensajes';
 
 type Seccion = 'venta' | 'cliente' | 'entrega' | 'productos' | 'pago';
@@ -19,6 +21,15 @@ interface Pendiente {
   seccion: Seccion;
   id: string; 
 }
+
+export interface Sucursal { idSucursal: number; nombre: string; }
+export interface Empleado { idEmpleado: number; nombre: string; idSucursal: number | null; idUsuario: number | null; }
+export interface MedioContacto { idMedioContacto: number; nombre: string; }
+export interface MetodoPago { idMetodo: number; tipo: string; }
+export interface EstatusPago { idEstatusPago: number; nombre: string; }
+export interface Producto { idProducto: number; nombre: string; precio: number; }
+
+const API = '/api/v1/gestik';
 
 interface Totales {
   subtotal: number;
@@ -94,16 +105,18 @@ function validarAnticipo(f: AbstractControl): ValidationErrors | null {
   return t.anticipo > t.total ? { anticipoMayor: true } : null;
 }
 
-/** El estatus de pago debe coincidir con el anticipo. */
-function validarEstatus(f: AbstractControl): ValidationErrors | null {
-  const t = calcularTotales(f.value);
-  if (t.total <= 0) return null;
-  const est = f.value?.disponibilidad;
-  const mal =
-    (est === 'Pagado' && t.anticipo < t.total) ||
-    (est === 'Falta por pagar' && !(t.anticipo > 0 && t.anticipo < t.total)) ||
-    (est === 'Sin pagar' && t.anticipo > 0);
-  return mal ? { estatusAnticipo: true } : null;
+/** El estatus de pago debe coincidir con el anticipo. Recibe cómo traducir el id del estatus a su nombre. */
+function validarEstatus(nombreDe: (id: unknown) => string): ValidatorFn {
+  return (f: AbstractControl): ValidationErrors | null => {
+    const t = calcularTotales(f.value);
+    if (t.total <= 0) return null;
+    const est = nombreDe(f.value?.disponibilidad);
+    const mal =
+      (est === 'Pagado' && t.anticipo < t.total) ||
+      (est === 'Anticipo' && !(t.anticipo > 0 && t.anticipo < t.total)) ||
+      (est === 'Sin pagar' && t.anticipo > 0);
+    return mal ? { estatusAnticipo: true } : null;
+  };
 }
 
 @Component({
@@ -129,20 +142,18 @@ export class Delivery implements OnInit {
 
   readonly hoy = this.fechaISO();
 
-  // Catálogos
-  listaEmpleados = [
-    { id: 1, nombre: 'Juan Pérez' },
-    { id: 2, nombre: 'Carlos Ruiz' },
-    { id: 3, nombre: 'Ana Gómez' }
-  ];
-
-  /** Sucursales. Si quieres que se muestren dirección y teléfono al elegirla (y en el PDF), llénalos aquí. */
-  readonly sucursales = [
-    { nombre: 'Texcoco', direccion: '', telefono: '' },
-    { nombre: 'Plutarco', direccion: '', telefono: '' }
-  ];
-
-  readonly mediosVenta = ['WhatsApp', 'Facebook', 'Llamada'];
+  // Catálogos de la API
+  private readonly http = inject(HttpClient);
+  private readonly sesion = inject(Sesion);
+  readonly cargando = signal(true);
+  readonly errorCarga = signal(false);
+  readonly sucursales = signal<Sucursal[]>([]);
+  /** Solo empleados con sucursal: sin ella la BD no puede generar el folio. */
+  readonly empleados = signal<Empleado[]>([]);
+  readonly mediosVenta = signal<MedioContacto[]>([]);
+  readonly formasPago = signal<MetodoPago[]>([]);
+  readonly estatusPago = signal<EstatusPago[]>([]);
+  readonly catalogoProductos = signal<Producto[]>([]);
 
   readonly tiposEntrega = [
     { v: 'Domicilio', t: 'A domicilio' },
@@ -150,23 +161,7 @@ export class Delivery implements OnInit {
     { v: 'Sucursal', t: 'En sucursal' }
   ];
 
-  readonly disponibilidadOpc = ['Pagado', 'Falta por pagar', 'Sin pagar'];
-  readonly formasPago = ['Efectivo', 'Transferencia', 'Tarjeta Credito', 'Tarjeta Debito'];
-
   readonly tasaIva = TASA_IVA;
-
-  /**
-   * Sugerencias de producto (se puede escribir otro).
-   * Pon aquí el precio de lista: al elegir el producto, el precio se llena solo.
-   * Con precio 0 no se llena nada y se captura a mano.
-   */
-  readonly catalogoProductos = [
-    { nombre: 'Soporte fijo', precio: 0 },
-    { nombre: 'Soporte inclinable', precio: 0 },
-    { nombre: 'Soporte articulado de brazo', precio: 0 },
-    { nombre: 'Pedestal móvil', precio: 0 },
-    { nombre: 'Soporte de techo', precio: 0 }
-  ];
 
   // Campos obligatorios
   private readonly requeridos: { key: string; label: string; seccion: Seccion }[] = [
@@ -226,7 +221,7 @@ export class Delivery implements OnInit {
       formaPago: [b.formaPago, Validators.required],
       disponibilidad: [b.disponibilidad, Validators.required],
       observaciones: [b.observaciones]
-    }, { validators: [validarProductos, validarAnticipo, validarEstatus] });
+    }, { validators: [validarProductos, validarAnticipo, validarEstatus(id => this.nombreEstatus(id))] });
 
     // Al cambiar el tipo de entrega se piden unos datos u otros
     this.registroForm.get('tipoEntrega')!.valueChanges.subscribe(() => this.actualizarCondicionales());
@@ -239,16 +234,77 @@ export class Delivery implements OnInit {
       this.recalcular();
     });
     this.recalcular();
+    this.cargar();
+  }
+
+  /** Carga los catálogos y, ya con ellos, propone vendedor y sucursal de salida. */
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.errorCarga.set(false);
+    try {
+      const get = <T>(ruta: string) => firstValueFrom(this.http.get<T[]>(`${API}/${ruta}`));
+      const [sucursales, empleados, medios, metodos, estatus, productos] = await Promise.all([
+        get<Sucursal>('sucursales'),
+        get<Empleado>('empleados'),
+        get<MedioContacto>('medios-contacto'),
+        get<MetodoPago>('metodos-pago'),
+        get<EstatusPago>('estatus-pago'),
+        get<Producto>('productos'),
+      ]);
+      this.sucursales.set(sucursales);
+      this.empleados.set(empleados.filter(e => e.idSucursal != null));
+      this.mediosVenta.set(medios);
+      this.formasPago.set(metodos);
+      this.estatusPago.set(estatus);
+      this.catalogoProductos.set(productos);
+      this.proponerVenta();
+    } catch {
+      this.errorCarga.set(true);
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  /** Vendedor: el de la sesión o el último recordado. Sucursal de salida: la recordada o la del vendedor. */
+  private proponerVenta(): void {
+    const f = this.registroForm;
+    const r = this.recordado();
+    if (vacio(f.get('vendedor')!.value)) {
+      const idUsuario = this.sesion.usuario()?.idUsuario;
+      const propio = this.empleados().find(e => idUsuario != null && e.idUsuario === idUsuario);
+      f.get('vendedor')!.setValue(propio?.idEmpleado ?? r.vendedor);
+    }
+    if (vacio(f.get('sucursalSalida')!.value)) {
+      const vendedor = this.empleados().find(e => e.idEmpleado === f.get('vendedor')!.value);
+      f.get('sucursalSalida')!.setValue(r.sucursal ?? vendedor?.idSucursal ?? '');
+    }
+  }
+
+  nombreSucursal(id: unknown): string {
+    return this.sucursales().find(s => s.idSucursal === id)?.nombre ?? '';
+  }
+
+  nombreEstatus(id: unknown): string {
+    return this.estatusPago().find(e => e.idEstatusPago === id)?.nombre ?? '';
+  }
+
+  private idEstatus(nombre: string): number | '' {
+    return this.estatusPago().find(e => e.nombre === nombre)?.idEstatusPago ?? '';
+  }
+
+  /** Vendedores con la forma que espera el PDF. */
+  get empleadosPdf(): { id: number; nombre: string }[] {
+    return this.empleados().map(e => ({ id: e.idEmpleado, nombre: e.nombre }));
   }
 
   /** Valores con los que empieza (y se reinicia) el formulario. */
   private valoresBase() {
     const r = this.recordado();
     return {
-      folio: '(New)',
+      folio: '(Nuevo)',
       fecha: this.fechaISO(),
-      sucursalSalida: r.sucursal,
-      vendedor: r.vendedor,
+      sucursalSalida: r.sucursal ?? '',
+      vendedor: r.vendedor ?? '',
       medioVenta: '',
       nombre: '',
       empresa: '',
@@ -273,14 +329,15 @@ export class Delivery implements OnInit {
   // ==========================================
   // RECORDAR ÚLTIMA SUCURSAL Y VENDEDOR
   // ==========================================
-  private recordado(): { sucursal: string; vendedor: string } {
+  /** Últimos ids usados, solo si siguen en los catálogos. */
+  private recordado(): { sucursal: number | null; vendedor: number | null } {
     try {
       const r = JSON.parse(localStorage.getItem(CLAVE_RECORDAR) ?? '{}');
-      const sucursal = this.sucursales.some(s => s.nombre === r.sucursal) ? r.sucursal : '';
-      const vendedor = this.listaEmpleados.some(e => String(e.id) === String(r.vendedor)) ? String(r.vendedor) : '';
+      const sucursal = this.sucursales().some(s => s.idSucursal === r.sucursal) ? r.sucursal : null;
+      const vendedor = this.empleados().some(e => e.idEmpleado === r.vendedor) ? r.vendedor : null;
       return { sucursal, vendedor };
     } catch {
-      return { sucursal: '', vendedor: '' };
+      return { sucursal: null, vendedor: null };
     }
   }
 
@@ -298,12 +355,6 @@ export class Delivery implements OnInit {
   get tipo(): string { return this.registroForm?.get('tipoEntrega')?.value ?? ''; }
   get esSucursal(): boolean { return this.tipo === 'Sucursal'; }
   get requiereDomicilio(): boolean { return this.tipo === 'Domicilio' || this.tipo === 'Envio'; }
-
-  /** Dirección y teléfono de la sucursal elegida (solo si se capturaron arriba). */
-  datosSucursal(key: string) {
-    const s = this.sucursales.find(x => x.nombre === this.registroForm.get(key)?.value);
-    return s && (s.direccion || s.telefono) ? s : null;
-  }
 
   private actualizarCondicionales(): void {
     const req = (key: string, on: boolean, extra: ValidatorFn[] = []) => {
@@ -375,7 +426,7 @@ export class Delivery implements OnInit {
     const cambios: { cantidad?: number; precio?: number } = {};
     if (!n(fila.get('cantidad')?.value)) cambios.cantidad = 1;
 
-    const prod = this.catalogoProductos.find(p => p.nombre.toLowerCase() === desc.toLowerCase());
+    const prod = this.catalogoProductos().find(p => p.nombre.toLowerCase() === desc.toLowerCase());
     if (prod && prod.precio > 0 && vacio(fila.get('precio')?.value)) cambios.precio = prod.precio;
 
     if (Object.keys(cambios).length) fila.patchValue(cambios);
@@ -401,12 +452,13 @@ export class Delivery implements OnInit {
   private estatusDesdeAnticipo(anticipo: number): void {
     const total = this.totales.total;
     if (total <= 0) return;
-    const estatus = anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Falta por pagar' : 'Sin pagar';
-    this.registroForm.get('disponibilidad')!.setValue(estatus, { emitEvent: false });
+    const estatus = this.idEstatus(anticipo >= total ? 'Pagado' : anticipo > 0 ? 'Anticipo' : 'Sin pagar');
+    if (estatus !== '') this.registroForm.get('disponibilidad')!.setValue(estatus, { emitEvent: false });
   }
 
   /** Al elegir el estatus se ajusta el anticipo. */
-  private anticipoDesdeEstatus(estatus: string): void {
+  private anticipoDesdeEstatus(id: unknown): void {
+    const estatus = this.nombreEstatus(id);
     const anticipo = this.registroForm.get('anticipo')!;
     const total = this.totales.total;
 
@@ -414,7 +466,7 @@ export class Delivery implements OnInit {
       anticipo.setValue(total > 0 ? total : null, { emitEvent: false });
     } else if (estatus === 'Sin pagar') {
       anticipo.setValue(null, { emitEvent: false });
-    } else if (estatus === 'Falta por pagar') {
+    } else if (estatus === 'Anticipo') {
       const a = n(anticipo.value);
       if (a <= 0 || (total > 0 && a >= total)) {
         anticipo.setValue(null, { emitEvent: false });
@@ -425,8 +477,8 @@ export class Delivery implements OnInit {
 
   /** Texto de ayuda cuando el anticipo no cuadra con el estatus. */
   get mensajeEstatus(): string {
-    const est = this.registroForm.get('disponibilidad')?.value;
-    if (est === 'Falta por pagar') return 'Captura cuánto pagó el cliente (menos que el total).';
+    const est = this.nombreEstatus(this.registroForm.get('disponibilidad')?.value);
+    if (est === 'Anticipo') return 'Captura cuánto pagó el cliente (menos que el total).';
     if (est === 'Sin pagar') return 'Sin pagar no lleva anticipo.';
     return 'Pagado requiere que el anticipo sea igual al total.';
   }
@@ -458,7 +510,7 @@ export class Delivery implements OnInit {
     this.totales = calcularTotales(f.value);
 
     // Si está marcado como Pagado y el total cambia (productos, descuento, envío), el anticipo sigue al total
-    if (f.get('disponibilidad')!.value === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
+    if (this.nombreEstatus(f.get('disponibilidad')!.value) === 'Pagado' && this.totales.total > 0 && this.totales.total !== totalPrevio) {
       f.get('anticipo')!.setValue(this.totales.total, { emitEvent: false });
       this.totales = calcularTotales(f.value);
     }
@@ -562,10 +614,16 @@ export class Delivery implements OnInit {
   // ACCIONES
   // ==========================================
 
-  /** Datos del formulario ya depurados: solo filas completas y totales calculados. */
+  /** Datos del formulario ya depurados, con los nombres de los catálogos que muestra el PDF. */
   private armarDatos(): any {
+    const v = this.registroForm.getRawValue();
     return {
-      ...this.registroForm.getRawValue(),
+      ...v,
+      sucursalSalida: this.nombreSucursal(v.sucursalSalida),
+      sucursalEntrega: this.nombreSucursal(v.sucursalEntrega),
+      medioVenta: this.mediosVenta().find(m => m.idMedioContacto === v.medioVenta)?.nombre ?? '',
+      formaPago: this.formasPago().find(m => m.idMetodo === v.formaPago)?.tipo ?? '',
+      disponibilidad: this.nombreEstatus(v.disponibilidad),
       productos: this.productos.value.filter((r: any) => n(r.cantidad) > 0 && String(r.descripcion ?? '').trim()),
       // Montos ya normalizados (el envío queda en 0 si la entrega es en sucursal)
       descuento: this.totales.descuento,
@@ -588,13 +646,8 @@ export class Delivery implements OnInit {
       return;
     }
 
-    const datosFinales = this.armarDatos();
-    this.guardando.set(true);
-    console.log('Formato de entrega listo para enviar a la base de datos:', datosFinales);
-    await esperarRespuesta();
-    this.guardando.set(false);
-
-    this.recordar(datosFinales);
+    // shortcut: aún no se envía a la API; T04 de la spec 04 agrega el POST
+    this.recordar(this.registroForm.getRawValue());
     this.guardadoOk = true;
     this.toast.exito('¡Listo! Entrega guardada', 'El formato de entrega quedó guardado correctamente.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
