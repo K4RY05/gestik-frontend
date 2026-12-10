@@ -12,7 +12,7 @@ import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-s
 import { DeliveryPdf, SucursalPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf';
 import { OrdenServicio, ordenAPdf } from '../../shared/pdf-templates/form-seller-pdf/orden-pdf';
 import { EntregaApi, entregaAPdf } from '../../shared/pdf-templates/delivery-pdf/entrega-pdf';
-import type { Cliente, Direccion } from '../cliente-direccion';
+import { leerClienteYDireccion } from '../cliente-direccion';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 
 interface Empleado { idEmpleado: number; nombre: string; }
@@ -116,21 +116,11 @@ export class Mainsaller implements OnInit {
   tipoTxt(t: string): string { return TIPOS[t] ?? t; }
 
   // ---------- PDF ----------
-  /** Teléfono, empresa y dirección completa no vienen en la orden ni en la entrega: se piden al abrir. */
-  private async clienteYDireccion(idCliente: number, idDireccion: number | null) {
-    const [cliente, direccion] = await Promise.all([
-      firstValueFrom(this.http.get<Cliente>(`${API}/clientes/${idCliente}`)),
-      idDireccion == null ? Promise.resolve(null)
-        : firstValueFrom(this.http.get<Direccion>(`${API}/clientes/${idCliente}/direcciones/${idDireccion}`)),
-    ]);
-    return { cliente, direccion };
-  }
-
   async verPdfOrden(o: OrdenServicio): Promise<void> {
     if (this.abriendo()) return;
     this.abriendo.set(o.folio);
     try {
-      const { cliente, direccion } = await this.clienteYDireccion(o.idCliente, o.idDireccion);
+      const { cliente, direccion } = await leerClienteYDireccion(this.http, o.idCliente, o.idDireccion);
       this.datosOrdenPdf = ordenAPdf(o, cliente, direccion);
     } catch {
       // El interceptor ya avisó
@@ -144,7 +134,7 @@ export class Mainsaller implements OnInit {
     this.abriendo.set(e.folio);
     try {
       const [{ cliente, direccion }, sucursales] = await Promise.all([
-        this.clienteYDireccion(e.idCliente, e.idDireccion),
+        leerClienteYDireccion(this.http, e.idCliente, e.idDireccion),
         this.sucursalesPdf.length ? Promise.resolve(this.sucursalesPdf)
           : firstValueFrom(this.http.get<SucursalPdf[]>(`${API}/sucursales`)),
       ]);

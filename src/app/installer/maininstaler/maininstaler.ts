@@ -1,158 +1,227 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf'; // ajusta la ruta
+import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
+import { OrdenServicio, ordenAPdf } from '../../shared/pdf-templates/form-seller-pdf/orden-pdf';
 import { statusTone } from '../../shared/ui/status';
 import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
 import { ToastService } from '../../shared/ui/toast/toast.service';
-import { esperarRespuesta } from '../../shared/ui/espera';
+import { Sesion } from '../../auth/sesion';
+import { leerClienteYDireccion } from '../../seller/cliente-direccion';
 
-interface InstallationOrder {
-  folio: string;
-  colony: string;
-  date: string;
-  status: string;
+const API = '/api/v1/gestik';
+const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'application/pdf'];
+const MAX_BYTES = 5 * 1024 * 1024;
+
+interface Empleado { idEmpleado: number; nombre: string; idUsuario: number | null; }
+export interface Archivo {
+  idArchivo: number; nombreOriginal: string; tipoMime: string; tamanoBytes: number;
+  fechaSubida: string; idEmpleado: number | null; nombreEmpleado: string | null;
+}
+export type EstadoFecha = 'Hoy' | 'Próxima' | 'Pasada';
+
+/** Estado derivado de la fecha (S2): «Pasada» no significa realizada, la API no lo registra. */
+export function estadoPorFecha(fecha: string, hoy: string): EstadoFecha {
+  return fecha === hoy ? 'Hoy' : fecha > hoy ? 'Próxima' : 'Pasada';
+}
+
+/** Colonia y ciudad del texto que arma la API: "calle, Col. colonia, ciudad, C.P. 00000". */
+export function coloniaYCiudad(direccion: string): string {
+  const m = /, Col\. (.+), (.+), C\.P\. \d{5}$/.exec(direccion ?? '');
+  return m ? `${m[1]}, ${m[2]}` : direccion ?? '';
+}
+
+/** Archivo admitido por la API (tipo y tamaño); null si se puede subir. */
+export function problemaArchivo(f: File): string | null {
+  if (!TIPOS_PERMITIDOS.includes(f.type)) return 'Solo se aceptan fotos JPEG o PNG y archivos PDF.';
+  if (f.size > MAX_BYTES) return 'El archivo pesa más de 5 MB. Elige uno más ligero.';
+  if (f.size === 0) return 'El archivo está vacío.';
+  return null;
+}
+
+function fechaISO(d = new Date()): string {
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 @Component({
-  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, ReactiveFormsModule, FormSellerPdf],
+  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, FormSellerPdf],
   selector: 'app-maininstaler',
   styleUrl: './maininstaler.css',
   templateUrl: './maininstaler.html',
 })
 export class Maininstaler implements OnInit {
-  userName: string = 'User';
-  unassignedTicketsCount: number = 1000;
-  assignedTicketsCount: number = 1000;
+  private readonly http = inject(HttpClient);
+  private readonly sesion = inject(Sesion);
+  private readonly toast = inject(ToastService);
 
-  installationOrders: InstallationOrder[] = [];
   readonly tono = statusTone;
+  readonly userName = this.sesion.usuario()?.nombreUsuario ?? '';
+  readonly esAdmin = this.sesion.usuario()?.nombreRol === 'Administrador';
+  readonly hoy = fechaISO();
 
-  // Paginación de la tabla: 10 folios por página
+  readonly cargando = signal(true);
+  readonly error = signal(false);
+  /** El usuario no tiene empleado: no puede tener órdenes asignadas. */
+  readonly sinEmpleado = signal(false);
+  private miEmpleado: Empleado | null = null;
+  readonly ordenes = signal<OrdenServicio[]>([]);
+  /** Comprobantes por orden; undefined mientras se consultan o si falló la consulta. */
+  readonly archivos = signal<Record<number, Archivo[] | undefined>>({});
+
+  readonly sinComprobante = computed(() => this.ordenes().filter(o => this.archivos()[o.idOrden]?.length === 0).length);
+
+  // Paginación: 10 folios por página
   readonly pageSize = 10;
   currentPage = 1;
 
-  get totalPages(): number {
-    return Math.max(1, Math.ceil(this.installationOrders.length / this.pageSize));
-  }
-
-  get paginatedOrders(): InstallationOrder[] {
-    const inicio = (this.currentPage - 1) * this.pageSize;
-    return this.installationOrders.slice(inicio, inicio + this.pageSize);
-  }
-
-  get rangoInicio(): number {
-    return this.installationOrders.length ? (this.currentPage - 1) * this.pageSize + 1 : 0;
-  }
-
-  get rangoFin(): number {
-    return Math.min(this.currentPage * this.pageSize, this.installationOrders.length);
-  }
-
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages) this.currentPage = page;
-  }
-  private readonly toast = inject(ToastService);
-
-  /** true mientras se guarda el ticket: muestra "Guardando…" en el botón. */
-  readonly guardando = signal(false);
-
-  isModalOpen: boolean = false;
-  selectedOrder: InstallationOrder | null = null;
-  editForm: FormGroup;
-
-  // ---- Visualizador de PDF ----
   datosPdf: any = null;
-  empleados: { id: number; nombre: string }[] = [];
-
-  constructor(private fb: FormBuilder) {
-    this.editForm = this.fb.group({
-      ticketFolio: ['', Validators.required],
-    });
-  }
+  readonly abriendo = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.fetchDashboardData();
+    this.cargar();
   }
 
-  fetchDashboardData(): void {
-    // Simulating backend API call
-    this.userName = 'X';
-    this.unassignedTicketsCount = 1000;
-    this.assignedTicketsCount = 1000;
+  async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.error.set(false);
+    try {
+      const [ordenes, empleados] = await Promise.all([
+        firstValueFrom(this.http.get<OrdenServicio[]>(`${API}/ordenes-servicio`)),
+        firstValueFrom(this.http.get<Empleado[]>(`${API}/empleados`)),
+      ]);
+      const idUsuario = this.sesion.usuario()?.idUsuario;
+      this.miEmpleado = empleados.find(e => idUsuario != null && e.idUsuario === idUsuario) ?? null;
+      this.sinEmpleado.set(!this.esAdmin && !this.miEmpleado);
 
-    this.empleados = [
-      { id: 1, nombre: 'Carlos Ruiz' },
-    ];
-
-    this.installationOrders = [
-      { folio: 'PL-3454', colony: 'Moderna', date: '10/06/2026', status: 'Sin ticket' },
-      { folio: 'TX-3454', colony: 'Pedregal', date: '10/06/2026', status: 'Sin ticket' },
-    ];
+      const mias = this.esAdmin ? ordenes
+        : ordenes.filter(o => o.tecnicos.some(t => t.idEmpleado === this.miEmpleado?.idEmpleado));
+      this.ordenes.set(this.ordenar(mias));
+      this.currentPage = Math.min(this.currentPage, this.totalPages);
+    } catch {
+      this.error.set(true);
+    } finally {
+      this.cargando.set(false);
+    }
+    // shortcut: una petición de archivos por orden (S6 de la spec 05); si crecen, pedir el dato a la API
+    await Promise.all(this.ordenes().map(o => this.cargarArchivos(o.idOrden)));
   }
 
-  onEditOrder(order: InstallationOrder): void {
-    this.selectedOrder = order;
-    this.editForm.patchValue({ ticketFolio: '' });
-    this.isModalOpen = true;
+  /** Hoy y las próximas primero (la más cercana arriba); las pasadas al final, la más reciente primero. */
+  private ordenar(lista: OrdenServicio[]): OrdenServicio[] {
+    const clave = (o: OrdenServicio) => `${o.fechaInstalacion} ${o.horaInstalacion}`;
+    const futuras = lista.filter(o => o.fechaInstalacion >= this.hoy).sort((a, b) => clave(a).localeCompare(clave(b)));
+    const pasadas = lista.filter(o => o.fechaInstalacion < this.hoy).sort((a, b) => clave(b).localeCompare(clave(a)));
+    return [...futuras, ...pasadas];
   }
 
-  onCloseModal(): void {
-    this.isModalOpen = false;
-    this.selectedOrder = null;
-  }
-
-  /** El aviso de error aparece solo después de que el usuario tocó el campo. */
-  get ticketInvalido(): boolean {
-    const c = this.editForm.get('ticketFolio');
-    return !!c && c.invalid && c.touched;
-  }
-
-  async onSaveTicket(): Promise<void> {
-    if (this.editForm.valid && this.selectedOrder && !this.guardando()) {
-      const folio = this.selectedOrder.folio;
-      const ticket = this.editForm.value.ticketFolio;
-      this.guardando.set(true);
-      console.log(`Guardando ticket para el folio ${folio}:`, ticket);
-      await esperarRespuesta();
-      this.guardando.set(false);
-      this.onCloseModal();
-      this.toast.exito('Ticket guardado', `El folio ${folio} quedó ligado al ticket ${ticket}.`);
+  private async cargarArchivos(idOrden: number): Promise<void> {
+    try {
+      const lista = await firstValueFrom(this.http.get<Archivo[]>(`${API}/ordenes-servicio/${idOrden}/archivos`));
+      this.archivos.update(a => ({ ...a, [idOrden]: lista }));
+    } catch {
+      this.archivos.update(a => ({ ...a, [idOrden]: undefined }));
     }
   }
 
-  // Abre el visualizador del PDF
-  onViewOrderDetails(folio: string): void {
-    // Cuando tengas backend: this.ordersService.getByFolio(folio).subscribe(d => this.datosPdf = d);
-    // Por ahora, datos de ejemplo con la estructura que espera el componente:
-    const order = this.installationOrders.find(o => o.folio === folio);
+  // ---------- Textos ----------
+  estado(o: OrdenServicio): EstadoFecha { return estadoPorFecha(o.fechaInstalacion, this.hoy); }
+  zona(o: OrdenServicio): string { return coloniaYCiudad(o.direccion); }
+  comprobanteTxt(o: OrdenServicio): string {
+    const lista = this.archivos()[o.idOrden];
+    return lista === undefined ? 'Consultando…' : lista.length ? 'Con comprobante' : 'Sin comprobante';
+  }
 
-    this.datosPdf = {
-      folio,
-      fecha: new Date(),
-      fechaInstalacion: new Date(),
-      horaInstalacion: '16:30',
-      referencias: '',
-      observaciones: '',
-      nombre: '',
-      empresa: '',
-      telefono: '',
-      direccion: '',
-      colonia: order?.colony ?? '',
-      ciudad: '',
-      cp: '',
-      instaladores: [1],
-      datosServicio: [],
-      materiales: [],
-      soportes: [],
-      ivaServicio: 16,
-      ivaMaterial: 16,
-      disponibilidad: '',
-      formaPago: '',
-      estatus: order?.status ?? '',
-      totales: { subtotal: 0, iva: 0, total: 0, anticipo: 0, saldo: 0 },
-    };
+  // ---------- Paginación ----------
+  get totalPages(): number { return Math.max(1, Math.ceil(this.ordenes().length / this.pageSize)); }
+  get rangoInicio(): number { return this.ordenes().length ? (this.currentPage - 1) * this.pageSize + 1 : 0; }
+  get rangoFin(): number { return Math.min(this.currentPage * this.pageSize, this.ordenes().length); }
+  get ordenesPagina(): OrdenServicio[] {
+    const inicio = (this.currentPage - 1) * this.pageSize;
+    return this.ordenes().slice(inicio, inicio + this.pageSize);
+  }
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) this.currentPage = page;
+  }
+
+  // ---------- Hoja de servicio ----------
+  async verHoja(o: OrdenServicio): Promise<void> {
+    if (this.abriendo()) return;
+    this.abriendo.set(o.folio);
+    try {
+      const { cliente, direccion } = await leerClienteYDireccion(this.http, o.idCliente, o.idDireccion);
+      this.datosPdf = ordenAPdf(o, cliente, direccion);
+    } catch {
+      // El interceptor ya avisó
+    } finally {
+      this.abriendo.set(null);
+    }
+  }
+
+  // ---------- Comprobantes ----------
+  readonly ordenComprobantes = signal<OrdenServicio | null>(null);
+  readonly elegido = signal<File | null>(null);
+  readonly problema = signal<string | null>(null);
+  readonly subiendo = signal(false);
+
+  abrirComprobantes(o: OrdenServicio): void {
+    this.ordenComprobantes.set(o);
+    this.elegido.set(null);
+    this.problema.set(null);
+    if (this.archivos()[o.idOrden] === undefined) this.cargarArchivos(o.idOrden);
+  }
+
+  cerrarComprobantes(): void {
+    if (!this.subiendo()) this.ordenComprobantes.set(null);
+  }
+
+  /** Se revisa tipo y tamaño antes de enviar: un archivo no admitido nunca sale del navegador. */
+  alElegirArchivo(ev: Event): void {
+    const f = (ev.target as HTMLInputElement).files?.[0] ?? null;
+    const p = f ? problemaArchivo(f) : null;
+    this.problema.set(p);
+    this.elegido.set(p ? null : f);
+  }
+
+  async subir(): Promise<void> {
+    const o = this.ordenComprobantes();
+    const f = this.elegido();
+    if (!o || !f || this.subiendo()) return;
+    const datos = new FormData();
+    datos.append('archivo', f);
+    if (this.miEmpleado) datos.append('idEmpleado', String(this.miEmpleado.idEmpleado));
+
+    this.subiendo.set(true);
+    try {
+      await firstValueFrom(this.http.post(`${API}/ordenes-servicio/${o.idOrden}/archivos`, datos));
+      this.toast.exito('Comprobante subido', `Quedó ligado al folio ${o.folio}.`);
+      this.elegido.set(null);
+      await this.cargarArchivos(o.idOrden);
+    } catch {
+      // El interceptor ya avisó (409: ya estaba adjunto; 413: pesa demasiado)
+    } finally {
+      this.subiendo.set(false);
+    }
+  }
+
+  /** Abre el comprobante en otra pestaña; los bytes llegan con la sesión, por eso no basta un enlace. */
+  async abrirArchivo(a: Archivo): Promise<void> {
+    try {
+      const blob = await firstValueFrom(this.http.get(`${API}/archivos/${a.idArchivo}`, { responseType: 'blob' }));
+      const url = URL.createObjectURL(blob);
+      if (!window.open(url, '_blank')) {
+        this.toast.error('No se pudo abrir el comprobante', 'Permite las ventanas emergentes para este sitio.');
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      // El interceptor ya avisó
+    }
+  }
+
+  tamano(bytes: number): string {
+    return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 }

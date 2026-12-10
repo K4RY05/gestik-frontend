@@ -37,6 +37,7 @@ const MENSAJES_CLAROS: Record<string, string> = {
   'La operación viola una restricción de la base de datos':
     'Ya existe un registro con esos datos, quizá uno que se eliminó antes. Usa un nombre diferente.',
   'Credenciales ausentes o inválidas': 'El usuario o la contraseña no son correctos.',
+  'El archivo excede el tamaño máximo permitido': 'El archivo pesa más de 5 MB. Elige uno más ligero.',
   'El cuerpo de la petición no es un JSON válido o tiene un tipo incorrecto':
     'Algún dato no tiene el formato correcto. Revísalo e intenta de nuevo.',
 };

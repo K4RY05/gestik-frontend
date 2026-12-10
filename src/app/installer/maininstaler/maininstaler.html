@@ -5,8 +5,8 @@
   <div class="dashboard-header">
     <div class="welcome-box">
       <span class="welcome-tag">Panel de Control</span>
-      <h1 class="welcome-title">Bienvenido ¡{{ userName }}!</h1>
-      <p class="welcome-subtitle">Aquí tienes el resumen operativo actual de las instalaciones.</p>
+      <h1 class="welcome-title">¡Bienvenido, {{ userName }}!</h1>
+      <p class="welcome-subtitle">{{ esAdmin ? 'Todas las instalaciones programadas.' : 'Las instalaciones que tienes asignadas.' }}</p>
     </div>
   </div>
 
@@ -14,77 +14,82 @@
   <div class="stats-cards-wrapper">
     <div class="stat-card">
       <div class="stat-content">
-        <span class="stat-label">Folios sin ticket</span>
-        <h2 class="stat-number">{{ unassignedTicketsCount }}</h2>
+        <span class="stat-label">{{ esAdmin ? 'Órdenes programadas' : 'Órdenes asignadas' }}</span>
+        <h2 class="stat-number">{{ cargando() ? '…' : ordenes().length }}</h2>
       </div>
-      <div class="stat-icon-wrapper orange-theme">
-        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-      </div>
+      <div class="stat-icon-wrapper blue-theme"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></div>
     </div>
 
     <div class="stat-card">
       <div class="stat-content">
-        <span class="stat-label">Folios Asignados</span>
-        <h2 class="stat-number">{{ assignedTicketsCount }}</h2>
+        <span class="stat-label">Sin comprobante</span>
+        <h2 class="stat-number">{{ cargando() ? '…' : sinComprobante() }}</h2>
       </div>
-      <div class="stat-icon-wrapper blue-theme">
-        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-      </div>
+      <div class="stat-icon-wrapper orange-theme"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></div>
     </div>
   </div>
 
   <!-- Tabla de Folios -->
   <div class="table-section-card">
     <div class="table-header-content">
-      <h3 class="table-section-title">Folios de la Sucursal</h3>
-      <span class="table-counter">{{ installationOrders.length }} registros activos</span>
+      <h3 class="table-section-title">{{ esAdmin ? 'Órdenes de servicio' : 'Mis instalaciones' }}</h3>
+      <span class="table-counter">{{ ordenes().length }} registros activos</span>
     </div>
 
-    <div class="table-responsive">
+    <p class="no-data" *ngIf="cargando()" role="status">Cargando órdenes…</p>
+
+    <div class="alerta-panel" *ngIf="error()" role="alert">
+      <strong>No pudimos cargar las órdenes.</strong>
+      <button type="button" class="page-nav-btn" (click)="cargar()">Reintentar</button>
+    </div>
+
+    <p class="no-data" *ngIf="sinEmpleado()" role="status">
+      Tu usuario no está ligado a un empleado, por eso no tiene órdenes asignadas. Pide al administrador que lo ligue.
+    </p>
+
+    <div class="table-responsive" *ngIf="!cargando() && !error() && !sinEmpleado()">
       <table class="custom-table">
         <thead>
           <tr>
-            <th>Folio</th>
-            <th>Colonia</th>
-            <th>Fecha</th>
-            <th>Estado</th>
+            <th>Folio</th><th>Colonia y ciudad</th><th>Instalación</th><th>Estado</th><th>Comprobante</th>
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of paginatedOrders">
-            <td data-label="Folio"><span class="folio-pill">{{ item.folio }}</span></td>
-            <td data-label="Colonia" class="text-dark">{{ item.colony }}</td>
-            <td data-label="Fecha" class="text-muted">{{ item.date | fechaClara }}</td>
+          <tr *ngFor="let o of ordenesPagina">
+            <td data-label="Folio"><span class="folio-pill">{{ o.folio }}</span></td>
+            <td data-label="Zona" class="text-dark">{{ zona(o) }}</td>
+            <td data-label="Instalación" class="text-muted">{{ o.fechaInstalacion | fechaClara }} · {{ o.horaInstalacion }}</td>
             <td data-label="Estado">
-              <span class="ui-status" [attr.data-tone]="tono(item.status)">
-                <span class="ui-status__icon" aria-hidden="true"></span>
-                {{ item.status }}
-              </span>
+              <span class="ui-status" [attr.data-tone]="tono(estado(o))"><span class="ui-status__icon" aria-hidden="true"></span>{{ estado(o) }}</span>
+            </td>
+            <td data-label="Comprobante">
+              <span class="ui-status" [attr.data-tone]="tono(comprobanteTxt(o))"><span class="ui-status__icon" aria-hidden="true"></span>{{ comprobanteTxt(o) }}</span>
             </td>
             <td class="text-center"><div class="actions-cell">
-              <!-- Botón que activa el modal pasando el objeto item -->
-              <button type="button" class="action-btn edit-btn" (click)="onEditOrder(item)" [attr.aria-label]="'Capturar ticket del folio ' + item.folio">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                <span>Capturar ticket</span>
-              </button>
-              <button type="button" class="action-btn" (click)="onViewOrderDetails(item.folio)" [attr.aria-label]="'Ver detalles del folio ' + item.folio">
+              <button type="button" class="action-btn" (click)="verHoja(o)" [disabled]="abriendo() === o.folio"
+                      [attr.aria-label]="'Ver la hoja del folio ' + o.folio">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                <span>Ver detalles</span>
+                <span>{{ abriendo() === o.folio ? 'Abriendo…' : 'Ver hoja' }}</span>
+              </button>
+              <button type="button" class="action-btn edit-btn" (click)="abrirComprobantes(o)"
+                      [attr.aria-label]="'Comprobantes del folio ' + o.folio">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Comprobantes</span>
               </button>
             </div></td>
           </tr>
-          <tr *ngIf="!installationOrders.length">
-            <td colspan="5" class="no-data">No hay folios asignados a esta sucursal.</td>
+          <tr *ngIf="!ordenes().length">
+            <td colspan="6" class="no-data">{{ esAdmin ? 'No hay órdenes de servicio.' : 'No tienes órdenes asignadas.' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <!-- Paginación: 10 folios por página -->
-    <div class="pagination-footer" *ngIf="installationOrders.length > 0">
+    <div class="pagination-footer" *ngIf="!cargando() && !error() && ordenes().length > 0">
       <span class="pagination-counter">
-        Mostrando <strong>{{ rangoInicio }}–{{ rangoFin }}</strong> de <strong>{{ installationOrders.length }}</strong> folios
+        Mostrando <strong>{{ rangoInicio }}–{{ rangoFin }}</strong> de <strong>{{ ordenes().length }}</strong> folios
       </span>
       <div class="pagination-buttons">
         <button type="button" class="page-nav-btn" [disabled]="currentPage === 1"
@@ -98,56 +103,45 @@
 
 </div>
 
-<!-- ================= MODAL FLOTANTE ================= -->
-<div class="modal-backdrop" *ngIf="isModalOpen">
-  <div class="modal-card" *ngIf="selectedOrder" role="dialog" aria-modal="true" aria-labelledby="modal-ticket-titulo">
-    
-    <!-- Título principal con el Folio dinámico -->
-    <h2 class="modal-title" id="modal-ticket-titulo">Folio: {{ selectedOrder.folio }}</h2>
-    
-    <!-- Información de Colonia y Fecha -->
+<!-- Comprobantes de una orden -->
+<div class="modal-backdrop" *ngIf="ordenComprobantes() as o" (keydown.escape)="cerrarComprobantes()">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-comprobantes">
+    <h2 class="modal-title" id="titulo-comprobantes">Comprobantes del folio {{ o.folio }}</h2>
     <div class="modal-info-row">
-      <div class="info-item">
-        <span class="info-label">Colonia:</span> 
-        <span class="info-value">{{ selectedOrder.colony }}</span>
-      </div>
-      <div class="info-item">
-        <span class="info-label">Fecha:</span> 
-        <span class="info-value">{{ selectedOrder.date}}</span>
+      <div><span class="info-label">Zona:</span><span class="info-value">{{ zona(o) }}</span></div>
+      <div><span class="info-label">Instalación:</span><span class="info-value">{{ o.fechaInstalacion | fechaClara }}</span></div>
+    </div>
+
+    <ng-container *ngIf="archivos()[o.idOrden] as lista; else consultando">
+      <ul class="lista-archivos" *ngIf="lista.length; else ninguno">
+        <li *ngFor="let a of lista">
+          <button type="button" class="link-archivo" (click)="abrirArchivo(a)" [attr.aria-label]="'Abrir ' + a.nombreOriginal">{{ a.nombreOriginal }}</button>
+          <span class="text-muted">{{ a.fechaSubida | date:'dd/MM/yyyy HH:mm' }} · {{ tamano(a.tamanoBytes) }}<ng-container *ngIf="a.nombreEmpleado"> · {{ a.nombreEmpleado }}</ng-container></span>
+        </li>
+      </ul>
+      <ng-template #ninguno><p class="text-muted">Todavía no hay comprobantes.</p></ng-template>
+    </ng-container>
+    <ng-template #consultando><p class="text-muted" role="status">Consultando comprobantes…</p></ng-template>
+
+    <div class="modal-form">
+      <div>
+        <label class="input-label" for="archivo-comprobante">Subir comprobante</label>
+        <input id="archivo-comprobante" type="file" class="modal-input-field" accept="image/jpeg,image/png,application/pdf"
+               (change)="alElegirArchivo($event)" [disabled]="subiendo()"
+               [attr.aria-invalid]="!!problema()" aria-describedby="ayuda-comprobante">
+        <small class="ui-hint" id="ayuda-comprobante">Foto JPEG o PNG, o PDF, de hasta 5 MB.</small>
+        <small class="msg-error" *ngIf="problema()" role="alert">{{ problema() }}</small>
       </div>
     </div>
 
-    <!-- Formulario del Modal -->
-    <form [formGroup]="editForm" (ngSubmit)="onSaveTicket()" class="modal-form">
-      <div class="form-group">
-        <label for="ticketFolio" class="input-label">Folio del Ticket</label>
-        <input 
-          id="ticketFolio"
-          type="text" 
-          formControlName="ticketFolio"
-          class="modal-input-field" 
-          placeholder="Ej. ID-0013477"
-          autocomplete="off"
-          [attr.aria-invalid]="ticketInvalido"
-          aria-describedby="ticketFolio-ayuda"
-        />
-        <small class="ui-hint" id="ticketFolio-ayuda" [class.ui-hint--error]="ticketInvalido">
-          <span class="ui-ico" [class.ui-ico--alert]="ticketInvalido" [class.ui-ico--info]="!ticketInvalido" aria-hidden="true"></span>
-          {{ ticketInvalido ? 'Escribe el número que viene impreso en el ticket de caja.' : 'Lo encuentras impreso en el ticket de pago de caja.' }}
-        </small>
-      </div>
-
-      <!-- Botones de Acción -->
-      <div class="modal-actions">
-        <button type="button" class="btn-cancel" (click)="onCloseModal()" [disabled]="guardando()">Cancelar</button>
-        <button type="submit" class="btn-save" [class.is-loading]="guardando()" [disabled]="editForm.invalid || guardando()">
-          {{ guardando() ? 'Guardando…' : 'Guardar' }}
-        </button>
-      </div>
-    </form>
-
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" (click)="cerrarComprobantes()" [disabled]="subiendo()">Cerrar</button>
+      <button type="button" class="btn-save" (click)="subir()" [disabled]="!elegido() || subiendo()"
+              [class.is-loading]="subiendo()" [attr.aria-busy]="subiendo()">{{ subiendo() ? 'Subiendo…' : 'Subir comprobante' }}</button>
+    </div>
   </div>
 </div>
+
 <app-form-seller-pdf
   [datos]="datosPdf"
   [soloVista]="true"

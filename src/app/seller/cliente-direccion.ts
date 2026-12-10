@@ -11,6 +11,16 @@ export interface Direccion {
 }
 interface Respuesta<T> { mensaje: string; datos: T; }
 
+/** Teléfono, empresa y dirección completa para un PDF: los folios guardados solo traen nombre y dirección en una línea. */
+export async function leerClienteYDireccion(http: HttpClient, idCliente: number, idDireccion: number | null) {
+  const [cliente, direccion] = await Promise.all([
+    firstValueFrom(http.get<Cliente>(`${API}/clientes/${idCliente}`)),
+    idDireccion == null ? Promise.resolve(null)
+      : firstValueFrom(http.get<Direccion>(`${API}/clientes/${idCliente}/direcciones/${idDireccion}`)),
+  ]);
+  return { cliente, direccion };
+}
+
 /** Controles que necesita la clase; idCliente vale un id, 'nuevo' o ''; idDireccion un id, 'nueva' o ''. */
 export function controlesClienteDireccion() {
   return {
