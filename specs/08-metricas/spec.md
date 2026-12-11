@@ -1,5 +1,5 @@
 # Spec 08 — Dashboard de métricas con datos reales
-**Estado:** Aprobada · **Depende de:** specs 02 a 05, spec 17 del backend (estatus y cancelados)
+**Estado:** Verificada · **Depende de:** specs 02 a 05, spec 17 del backend (estatus y cancelados)
 
 ## Objetivo
 El dashboard del administrador (`/admin/main`) hoy se dibuja con datos de ejemplo generados en el navegador. Esta spec lo conecta a la API: los mismos indicadores y gráficas, calculados con los folios reales (órdenes de servicio y entregas). Lo que la API no tiene se quita o se cambia por un dato equivalente que sí existe.
