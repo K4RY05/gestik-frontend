@@ -108,6 +108,19 @@ describe('Maininstaler', () => {
     await component.subir();
     http.expectNone(r => r.method === 'POST');
   });
+
+  it('«Historial» abre el historial de la orden de esa fila', async () => {
+    rol = 'Técnico';
+    await crear();
+    await responder();
+    http.match(r => r.url.endsWith('/archivos')).forEach(r => r.flush([]));
+    await new Promise(r => setTimeout(r));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[aria-label="Ver el historial del folio TX-002"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/ordenes-servicio/2/historial`).flush([]);
+    expect(fixture.nativeElement.textContent).toContain('Historial del folio TX-002');
+  });
 });
 
 describe('ayudas del panel del instalador', () => {
