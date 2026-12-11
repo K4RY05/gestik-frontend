@@ -1,0 +1,40 @@
+<div class="modal-backdrop" (keydown.escape)="cerrar.emit()">
+  <div class="modal-card historial-card" role="dialog" aria-modal="true" aria-labelledby="titulo-historial">
+    <h2 class="modal-title" id="titulo-historial">Historial del folio {{ folio }}</h2>
+
+    @switch (estado()) {
+      @case ('cargando') { <p class="text-muted" role="status">Cargando…</p> }
+      @case ('noEncontrado') { <p class="text-muted" role="alert">Este folio ya no existe o fue cancelado.</p> }
+      @case ('error') {
+        <p class="text-muted" role="alert">No se pudo cargar el historial.</p>
+        <button type="button" class="btn-cancel" (click)="cargar()">Reintentar</button>
+      }
+      @default {
+        @for (h of entradas(); track h.idHistorial) {
+          <section class="entrada" [attr.aria-label]="h.accion + ', ' + fechaHora(h.fecha)">
+            <p class="cabecera">
+              <span class="accion">{{ h.accion }}</span>
+              <span class="text-muted">{{ fechaHora(h.fecha) }} · {{ h.nombreUsuario }}@if (h.nombreEmpleado) { ({{ h.nombreEmpleado }}) }</span>
+            </p>
+            @if (h.cambios.length) {
+              <table class="cambios">
+                <thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead>
+                <tbody>
+                  @for (c of h.cambios; track $index) {
+                    <tr><th scope="row">{{ c.campo }}</th><td>{{ c.antes ?? '—' }}</td><td>{{ c.despues ?? '—' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </section>
+        } @empty {
+          <p class="text-muted">Este folio no tiene cambios registrados. Los cambios se registran desde el 10 de diciembre de 2026.</p>
+        }
+      }
+    }
+
+    <div class="modal-actions">
+      <button #btnCerrar type="button" class="btn-cancel" (click)="cerrar.emit()">Cerrar</button>
+    </div>
+  </div>
+</div>

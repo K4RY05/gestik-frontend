@@ -8,6 +8,7 @@ import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-s
 import { OrdenServicio, ordenAPdf } from '../../shared/pdf-templates/form-seller-pdf/orden-pdf';
 import { statusTone } from '../../shared/ui/status';
 import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
+import { HistorialFolio } from '../../shared/historial/historial';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { Sesion } from '../../auth/sesion';
 import { leerClienteYDireccion } from '../../seller/cliente-direccion';
@@ -48,7 +49,7 @@ function fechaISO(d = new Date()): string {
 }
 
 @Component({
-  imports: [FechaClaraPipe, CommonModule, Navbar, Footer, FormSellerPdf],
+  imports: [FechaClaraPipe, HistorialFolio, CommonModule, Navbar, Footer, FormSellerPdf],
   selector: 'app-maininstaler',
   styleUrl: './maininstaler.css',
   templateUrl: './maininstaler.html',
@@ -80,6 +81,9 @@ export class Maininstaler implements OnInit {
 
   datosPdf: any = null;
   readonly abriendo = signal<string | null>(null);
+
+  /** Folio cuyo historial está abierto (spec 07). */
+  readonly historialDe = signal<{ ruta: 'ordenes-servicio' | 'entregas'; id: number; folio: string } | null>(null);
 
   ngOnInit(): void {
     this.cargar();

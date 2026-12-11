@@ -138,4 +138,21 @@ describe('Mainsaller', () => {
     expect(nav).toHaveBeenCalledWith(['/seller/form', 4]);
     expect(nav).toHaveBeenCalledWith(['/seller/delivery', 3]);
   });
+
+  it('«Historial» abre el historial de la orden y de la entrega de esa fila', async () => {
+    await responder();
+    const boton = (folio: string) => fixture.nativeElement.querySelector(`[aria-label="Ver el historial del folio ${folio}"]`) as HTMLButtonElement;
+    boton('TX-004').click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/ordenes-servicio/4/historial`).flush([]);
+    expect(fixture.nativeElement.textContent).toContain('Historial del folio TX-004');
+
+    component.historialDe.set(null);
+    component.cambiarPestana('entregas');
+    fixture.detectChanges();
+    boton('TX-0003').click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/entregas/3/historial`).flush([]);
+    expect(fixture.nativeElement.textContent).toContain('Historial del folio TX-0003');
+  });
 });

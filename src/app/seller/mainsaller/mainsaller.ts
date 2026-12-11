@@ -7,6 +7,7 @@ import { Navbar } from '../../shared/navbar/navbar';
 import { Footer } from '../../shared/footer/footer';
 import { statusTone } from '../../shared/ui/status';
 import { FechaClaraPipe } from '../../shared/ui/fecha-clara';
+import { HistorialFolio } from '../../shared/historial/historial';
 import { Sesion } from '../../auth/sesion';
 import { FormSellerPdf } from '../../shared/pdf-templates/form-seller-pdf/form-seller-pdf';
 import { DeliveryPdf, SucursalPdf } from '../../shared/pdf-templates/delivery-pdf/delivery-pdf';
@@ -30,7 +31,7 @@ function recientes<T>(lista: T[], fecha: (x: T) => string, id: (x: T) => number)
 }
 
 @Component({
-  imports: [FechaClaraPipe, Navbar, Footer, CommonModule, FormSellerPdf, DeliveryPdf],
+  imports: [FechaClaraPipe, HistorialFolio, Navbar, Footer, CommonModule, FormSellerPdf, DeliveryPdf],
   selector: 'app-mainsaller',
   styleUrl: './mainsaller.css',
   templateUrl: './mainsaller.html',
@@ -63,6 +64,9 @@ export class Mainsaller implements OnInit {
   sucursalesPdf: SucursalPdf[] = [];
   /** Folio cuyo PDF se está preparando (deshabilita su botón). */
   readonly abriendo = signal<string | null>(null);
+
+  /** Folio cuyo historial está abierto (spec 07). */
+  readonly historialDe = signal<{ ruta: 'ordenes-servicio' | 'entregas'; id: number; folio: string } | null>(null);
 
   ngOnInit(): void {
     this.cargar();
