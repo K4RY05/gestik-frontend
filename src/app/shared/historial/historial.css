@@ -1,0 +1,9 @@
+.historial-card { max-width: 720px; }
+.entrada { padding: 12px 0; border-top: 1px solid var(--g-line-soft); }
+.cabecera { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 0 8px; }
+.accion { font-weight: 700; color: var(--g-ink-2); }
+.cambios { width: 100%; border-collapse: collapse; font-size: var(--g-fs-sm); }
+.cambios th, .cambios td { padding: 6px 8px; border-bottom: 1px solid var(--g-line-soft); text-align: left; vertical-align: top; }
+.cambios thead th { color: var(--g-muted); font-weight: 700; }
+/* Las listas llegan con un renglón por elemento separado con \n */
+.cambios td { white-space: pre-line; overflow-wrap: anywhere; }

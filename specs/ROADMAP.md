@@ -8,7 +8,7 @@
 | 04 | [entregas](04-entregas/spec.md) | Catálogos, clientes, direcciones y alta del formato de entrega con PDF | Completo | Verificada |
 | 05 | [ordenes-servicio](05-ordenes-servicio/spec.md) | Alta de orden con técnicos, panel del vendedor (órdenes y entregas: PDF, técnicos, cancelar) y panel del instalador con comprobante | Completo | Verificada |
 | 06 | [edicion-folios](06-edicion-folios/spec.md) | Editar órdenes y entregas guardadas (`PUT`) en el mismo formulario; corregir cliente y dirección con aviso | Completo | Verificada |
-| 07 | historial-cambios | Ver quién cambió qué y cuándo en cada folio (requiere la spec 16 del backend) | Completo | Pendiente |
+| 07 | [historial-cambios](07-historial-cambios/spec.md) | Ver quién cambió qué y cuándo en cada folio (requiere la spec 16 del backend) | Completo | Aprobada |
 | 08 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
 
 ## Diferencias front ↔ API (resolver en su spec)
