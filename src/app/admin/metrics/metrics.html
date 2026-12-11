@@ -56,10 +56,12 @@
   <header class="cabecera">
     <div class="titulo">
       <h1>Control de folios</h1>
-      <p class="sub">
-        {{ kpis().folios }} folios en {{ etiquetaPeriodo() }}
-        @if (sucursal() !== 'todas') { en la sucursal {{ sucursal() }} }
-      </p>
+      @if (!cargando() && !error()) {
+        <p class="sub">
+          {{ kpis().folios }} folios en {{ etiquetaPeriodo() }}
+          @if (sucursal() !== 'todas') { en la sucursal {{ sucursal() }} }
+        </p>
+      }
     </div>
 
     <nav class="acciones" aria-label="Accesos rápidos">

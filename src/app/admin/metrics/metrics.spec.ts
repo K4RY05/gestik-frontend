@@ -77,6 +77,7 @@ describe('Metrics', () => {
     const texto = fixture.nativeElement.textContent;
     expect(texto).toContain('No se pudieron cargar las métricas.');
     expect(texto).not.toContain('Requieren atención');
+    expect(texto).not.toContain('folios en');
     expect(component.kpis().folios).toBe(0);
   });
 });
