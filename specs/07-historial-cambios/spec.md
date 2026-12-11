@@ -1,5 +1,5 @@
 # Spec 07 — Historial de cambios de cada folio
-**Estado:** Aprobada · **Depende de:** specs 05 y 06, spec 16 del backend (sin cambios en el backend)
+**Estado:** Verificada · **Depende de:** specs 05 y 06, spec 16 del backend (sin cambios en el backend)
 
 ## Objetivo
 Mostrar quién cambió qué y cuándo en cada orden de servicio y cada entrega. Un botón «Historial» en las filas del panel del vendedor y del panel del técnico abre un diálogo con las entradas que devuelve la API, de la más reciente a la más antigua. El front solo muestra: no recalcula ni reinterpreta nada.
