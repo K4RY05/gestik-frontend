@@ -33,6 +33,8 @@ export interface OrdenServicio {
   materiales: { idMaterial: number; idProducto: number | null; descripcion: string; cantidad: number; precioUnitario: number; total: number }[];
   soportes: { idSoporte: number; descripcion: string; cantidad: number; precioUnitario: number; total: number }[];
   tecnicos: { idEmpleado: number; nombre: string }[];
+  /** Pendiente, Completada (con comprobante) o Cancelada; lo calcula la API (spec 17 del backend). */
+  estatus?: string;
 }
 
 /**

@@ -1,5 +1,8 @@
 <app-navbar></app-navbar>
 <ng-template #donaTpl let-d let-moneda="moneda" let-unidad="unidad" let-estados="estados">
+  @if (!d.total) {
+    <p class="vacio">Sin datos en este periodo.</p>
+  } @else {
   <div class="dona-caja">
     <svg viewBox="0 0 200 200" class="dona" role="img" [attr.aria-label]="'Distribución de ' + unidad">
       <circle cx="100" cy="100" [attr.r]="RADIO" class="dona-fondo" />
@@ -30,6 +33,7 @@
       }
     </ul>
   </div>
+  }
 </ng-template>
 
 <!-- Plantilla reutilizable: barras horizontales -->
@@ -70,6 +74,14 @@
     </nav>
   </header>
 
+  @if (cargando()) {
+    <p class="estado" role="status">Cargando métricas…</p>
+  } @else if (error()) {
+    <div class="estado" role="alert">
+      <p>No se pudieron cargar las métricas.</p>
+      <button type="button" class="btn" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
   <!-- ============ Filtros ============ -->
   <section class="filtros" aria-label="Filtros">
     <div class="segmentos" role="group" aria-label="Periodo">
@@ -94,26 +106,38 @@
   <section class="atencion" aria-labelledby="atencion-titulo">
     <h2 id="atencion-titulo" class="atencion-titulo">Requieren atención</h2>
     <div class="alertas">
-      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinTicket">
+      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinComprobante">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
-        <span class="alerta-n">{{ kpis().sinTicket }}</span>
-        <span class="alerta-txt"><strong>Sin ticket</strong>falta el ticket de caja</span>
+        <span class="alerta-n">{{ kpis().sinComprobante }}</span>
+        <span class="alerta-txt"><strong>Sin comprobante</strong>instalaciones pasadas sin comprobante</span>
       </div>
-      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinInstalador">
+      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().sinTecnico">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
-        <span class="alerta-n">{{ kpis().sinInstalador }}</span>
-        <span class="alerta-txt"><strong>Sin instalador</strong>falta asignar quién instala</span>
+        <span class="alerta-n">{{ kpis().sinTecnico }}</span>
+        <span class="alerta-txt"><strong>Sin técnico</strong>órdenes pendientes sin asignar</span>
       </div>
+      <div class="alerta" data-tone="pendiente" [class.en-cero]="!kpis().porCobrar">
+        <span class="ui-ico alerta-ico" aria-hidden="true"></span>
+        <span class="alerta-n">{{ kpis().porCobrar }}</span>
+        <span class="alerta-txt"><strong>Saldo por cobrar</strong>{{ dinero(kpis().saldo) }} pendientes de pago</span>
+      </div>
+      <div class="alerta" data-tone="cancelado" [class.en-cero]="!kpis().cancelados">
+        <span class="ui-ico alerta-ico" aria-hidden="true"></span>
+        <span class="alerta-n">{{ kpis().cancelados }}</span>
+        <span class="alerta-txt"><strong>Cancelados</strong>folios dados de baja en el periodo</span>
+      </div>
+      @if (medios()[0]; as top) {
       <div class="alerta alerta-medio" data-tone="neutral">
         <span class="ui-ico alerta-ico" aria-hidden="true"></span>
-        <span class="alerta-n">{{ medios()[0].pct }}%</span>
-        <span class="alerta-txt"><strong>Medio de contacto</strong>{{ medios()[0].medio }} es el más usado</span>
+        <span class="alerta-n">{{ top.pct }}%</span>
+        <span class="alerta-txt"><strong>Medio de contacto</strong>{{ top.medio }} es el más usado</span>
         <ul class="medios" aria-label="Folios por medio de contacto">
           @for (m of medios(); track m.medio) {
             <li><span>{{ m.medio }}</span><b>{{ m.n }}</b></li>
           }
         </ul>
       </div>
+      }
     </div>
   </section>
 
@@ -156,6 +180,7 @@
       <dl>
         <div><dt>Ingresos</dt><dd>{{ dinero(kpis().ingresos) }}</dd><small>sin contar cancelados</small></div>
         <div><dt>Ticket promedio</dt><dd>{{ dinero(kpis().ticket) }}</dd><small>{{ kpis().unidades }} productos vendidos</small></div>
+        <div><dt>Saldo por cobrar</dt><dd>{{ dinero(kpis().saldo) }}</dd><small>en {{ kpis().porCobrar }} folios</small></div>
         <div><dt>Clientes atendidos</dt><dd>{{ kpis().clientes }}</dd><small>con al menos un folio</small></div>
         <div class="libro-alerta"><dt>Cancelados</dt><dd>{{ kpis().cancelados }}</dd><small>{{ kpis().tasaCancel.toFixed(1) }}% de los folios</small></div>
       </dl>
@@ -198,17 +223,18 @@
         [ngTemplateOutletContext]="{ $implicit: vendedores(), color: 'var(--primario)' }" />
     </section>
     <section class="panel c4">
-      <h2>Instaladores con más folios</h2>
-      @if (instaladores()[0]; as i) {
-        <p class="lider"><strong>{{ i.label }}</strong> lidera con {{ i.valor }} folios asignados.</p>
+      <h2>Técnicos con más órdenes</h2>
+      @if (tecnicos()[0]; as i) {
+        <p class="lider"><strong>{{ i.label }}</strong> lidera con {{ i.valor }} órdenes asignadas.</p>
       }
       <ng-container [ngTemplateOutlet]="barrasTpl"
-        [ngTemplateOutletContext]="{ $implicit: instaladores(), color: 'var(--info)' }" />
+        [ngTemplateOutletContext]="{ $implicit: tecnicos(), color: 'var(--info)' }" />
     </section>
     <section class="panel c4">
-      <h2>Alcaldías con más folios</h2>
+      <h2>Ciudades con más folios</h2>
+      <p class="nota">Sin contar entregas en sucursal.</p>
       <ng-container [ngTemplateOutlet]="barrasTpl"
-        [ngTemplateOutletContext]="{ $implicit: alcaldiasTop(), color: 'var(--acento)' }" />
+        [ngTemplateOutletContext]="{ $implicit: ciudadesTop(), color: 'var(--acento)' }" />
     </section>
     <section class="panel c6">
       <h2>Productos más vendidos</h2>
@@ -239,10 +265,11 @@
 
     <section class="panel c6 panel-alerta">
       <h2>Folios cancelados recientes</h2>
+      <p class="nota">Por fecha de creación; no se registra la fecha de cancelación.</p>
       <div class="tabla-caja">
         <table class="tabla">
           <thead>
-            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
+            <tr><th>Folio</th><th>Creación</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
           </thead>
           <tbody>
             @for (r of canceladasFilas(); track r.folio) {
@@ -258,25 +285,26 @@
       </div>
     </section>
     <section class="panel c6 panel-aviso">
-      <h2>Folios sin ticket</h2>
+      <h2>Instalaciones sin comprobante</h2>
       <div class="tabla-caja">
         <table class="tabla">
           <thead>
-            <tr><th>Folio</th><th>Fecha</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
+            <tr><th>Folio</th><th>Instalación</th><th>Vendedor</th><th>Sucursal</th><th class="der">Total</th></tr>
           </thead>
           <tbody>
-            @for (r of sinTicketFilas(); track r.folio) {
+            @for (r of sinComprobanteFilas(); track r.folio) {
               <tr>
                 <td class="g-folio tabla-folio">{{ r.folio }}</td><td>{{ r.fecha }}</td><td>{{ r.vendedor }}</td><td>{{ r.sucursal }}</td>
                 <td class="der">{{ r.total }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="vacio">Todos los folios tienen ticket.</td></tr>
+              <tr><td colspan="5" class="vacio">Todas las instalaciones pasadas tienen comprobante.</td></tr>
             }
           </tbody>
         </table>
       </div>
     </section>
   </div>
+  }
 </main>
 <app-footer></app-footer>
