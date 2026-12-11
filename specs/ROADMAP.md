@@ -9,7 +9,7 @@
 | 05 | [ordenes-servicio](05-ordenes-servicio/spec.md) | Alta de orden con técnicos, panel del vendedor (órdenes y entregas: PDF, técnicos, cancelar) y panel del instalador con comprobante | Completo | Verificada |
 | 06 | [edicion-folios](06-edicion-folios/spec.md) | Editar órdenes y entregas guardadas (`PUT`) en el mismo formulario; corregir cliente y dirección con aviso | Completo | Verificada |
 | 07 | [historial-cambios](07-historial-cambios/spec.md) | Ver quién cambió qué y cuándo en cada folio (requiere la spec 16 del backend) | Completo | Verificada |
-| 08 | metricas | Dashboard con los datos que sí existen en la API | Completo | Pendiente |
+| 08 | [metricas](08-metricas/spec.md) | Dashboard con los datos que sí existen en la API (requiere la spec 17 del backend) | Completo | Verificada |
 
 ## Diferencias front ↔ API (resolver en su spec)
 
@@ -25,4 +25,4 @@
 | 05 | Soportes con descripción libre | `Fijo`, `Inclinable`, `Articulado`, `Pedestal`, `Techo` |
 | 05 | El instalador captura un número de ticket | No existe ese campo → comprobante en archivo (spec 10 del backend) |
 | 07 | Se pide un historial de cambios | No existe → spec 16 del backend (tabla, registro y `GET …/historial`) |
-| 05, 08 | Estatus de orden (pendiente, completada, cancelada) | No existe → estado derivado de técnicos y fecha; tampoco hay endpoint de métricas |
+| 05, 08 | Estatus de orden (pendiente, completada, cancelada) | No existía → spec 17 del backend: `estatus` calculado (Completada = con comprobante) y listados `/canceladas`; las métricas se calculan en el front |

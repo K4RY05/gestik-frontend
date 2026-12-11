@@ -108,7 +108,7 @@ h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
 /* ---------- Requieren atención: primero y con su propio tono ---------- */
 .atencion { margin-bottom: 20px; }
 .atencion-titulo { margin-bottom: 10px; }
-.alertas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.alertas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .alerta {
   --ico: var(--ico-clock);
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 14px;
@@ -212,3 +212,5 @@ h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 8px; }
 }
 .tabla tbody tr:hover td { background: #f8fafc; }
 .relleno, .suc-barra { transition: width 0.5s var(--g-ease); }
+
+.estado { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; color: var(--tinta-suave); text-align: center; }

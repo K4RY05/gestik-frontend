@@ -33,6 +33,8 @@ export interface EntregaApi {
   idEstatusPago: number;
   estatusPago: string;
   detalle: { idProducto: number | null; descripcion: string; cantidad: number; precioUnitario: number }[];
+  /** Pendiente, Completada (con comprobante) o Cancelada; lo calcula la API (spec 17 del backend). */
+  estatus?: string;
 }
 
 /**
