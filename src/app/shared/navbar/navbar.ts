@@ -1,4 +1,4 @@
-import { Component, Input, HostListener, inject } from '@angular/core';
+import { Component, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Sesion } from '../../auth/sesion';
 @Component({
@@ -8,8 +8,11 @@ import { Sesion } from '../../auth/sesion';
   templateUrl: './navbar.html',
 })
 export class Navbar {
- @Input() sucursal: string = 'Sucursal';
   private readonly sesion = inject(Sesion);
+
+  get sucursal(): string {
+    return this.sesion.sucursal() ?? 'Sucursal';
+  }
 
   get usuario(): string {
     return this.sesion.usuario()?.nombreUsuario ?? 'Usuario';

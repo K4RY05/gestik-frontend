@@ -22,6 +22,7 @@ const CLAVE = 'gestik.sesion';
 interface Guardada {
   cabecera: string;
   usuario: UsuarioSesion;
+  sucursal?: string | null;
 }
 
 function leer(): Guardada | null {
@@ -65,6 +66,10 @@ export class Sesion {
     return this.actual()?.usuario ?? null;
   }
 
+  sucursal(): string | null {
+    return this.actual()?.sucursal ?? null;
+  }
+
   cabecera(): string | null {
     return this.actual()?.cabecera ?? null;
   }
@@ -81,7 +86,14 @@ export class Sesion {
     );
     const ruta = INICIO[usuario.nombreRol];
     if (!ruta) return null;
-    const sesion = { cabecera, usuario };
+    // /auth/me no trae la sucursal: se toma del empleado ligado al usuario. Si falla, se entra sin ella.
+    const empleados = await firstValueFrom(
+      this.http.get<{ idUsuario: number | null; nombreSucursal: string | null }[]>('/api/v1/gestik/empleados', {
+        headers: { Authorization: cabecera },
+      }),
+    ).catch(() => []);
+    const sucursal = empleados.find(e => e.idUsuario === usuario.idUsuario)?.nombreSucursal ?? null;
+    const sesion = { cabecera, usuario, sucursal };
     sessionStorage.setItem(CLAVE, JSON.stringify(sesion));
     this.actual.set(sesion);
     return ruta;

@@ -37,7 +37,7 @@ describe('Mainsaller', () => {
       imports: [Mainsaller],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 2, nombreUsuario: 'amartinezh', idRol: 3, nombreRol: 'Vendedor' }) } },
+        { provide: Sesion, useValue: { sucursal: () => null, usuario: () => ({ idUsuario: 2, nombreUsuario: 'amartinezh', idRol: 3, nombreRol: 'Vendedor' }) } },
       ],
     }).compileComponents();
 
