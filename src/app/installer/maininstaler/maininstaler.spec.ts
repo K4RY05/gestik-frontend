@@ -27,7 +27,7 @@ describe('Maininstaler', () => {
       imports: [Maininstaler],
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
-        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 7, nombreUsuario: 'lgomez', idRol: 2, nombreRol: rol }) } },
+        { provide: Sesion, useValue: { sucursal: () => null, usuario: () => ({ idUsuario: 7, nombreUsuario: 'lgomez', idRol: 2, nombreRol: rol }) } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

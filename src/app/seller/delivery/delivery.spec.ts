@@ -39,7 +39,7 @@ describe('Delivery', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
+        { provide: Sesion, useValue: { sucursal: () => null, usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
       ],
     }).compileComponents();
 
@@ -295,7 +295,7 @@ describe('Delivery en edición', () => {
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } },
-        { provide: Sesion, useValue: { usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
+        { provide: Sesion, useValue: { sucursal: () => null, usuario: () => ({ idUsuario: 4, nombreUsuario: 'maria', idRol: 3, nombreRol: 'Vendedor' }) } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

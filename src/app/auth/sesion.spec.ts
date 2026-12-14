@@ -25,9 +25,15 @@ describe('Sesión', () => {
 
   afterEach(() => api.verify());
 
-  async function entrar(nombreRol: string): Promise<string | null> {
+  async function entrar(nombreRol: string, empleados: unknown = [{ idUsuario: 1, nombreSucursal: 'Sucursal Texcoco' }]) {
     const ruta = sesion.entrar('ana', 'clave-ñ');
     api.expectOne('/api/v1/gestik/auth/me').flush({ idUsuario: 1, nombreUsuario: 'ana', idRol: 1, nombreRol });
+    if (nombreRol !== 'Otro') {
+      const req = await vi.waitFor(() => api.expectOne('/api/v1/gestik/empleados'));
+      expect(req.request.headers.has('Authorization')).toBe(true);
+      if (empleados === 'falla') req.flush({}, { status: 500, statusText: 'Error' });
+      else req.flush(empleados as object[]);
+    }
     return ruta;
   }
 
@@ -43,6 +49,18 @@ describe('Sesión', () => {
     const base64 = sesion.cabecera()!.replace('Basic ', '');
     const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
     expect(new TextDecoder().decode(bytes)).toBe('ana:clave-ñ');
+  });
+
+  it('guarda la sucursal del empleado del usuario', async () => {
+    await entrar('Vendedor');
+    expect(sesion.sucursal()).toBe('Sucursal Texcoco');
+  });
+
+  it('entra sin sucursal si el usuario no tiene empleado o la consulta falla', async () => {
+    expect(await entrar('Administrador', [{ idUsuario: 7, nombreSucursal: 'Otra' }])).toBe('/admin/main');
+    expect(sesion.sucursal()).toBeNull();
+    expect(await entrar('Vendedor', 'falla')).toBe('/seller/main');
+    expect(sesion.sucursal()).toBeNull();
   });
 
   it('no abre sesión para un rol sin pantalla', async () => {
